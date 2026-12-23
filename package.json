@@ -1,0 +1,17 @@
+{
+  "name": "treeferry",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Check Git trees and ZIP names for cross-platform collisions without extracting files.",
+  "license": "MIT",
+  "type": "module",
+  "repository": { "type": "git", "url": "https://github.com/cjy-cwj/treeferry.git" },
+  "engines": { "node": ">=22" },
+  "bin": { "treeferry": "bin/treeferry.mjs" },
+  "exports": { ".": "./src/audit.mjs", "./zip": "./src/zip.mjs", "./report": "./src/report.mjs" },
+  "scripts": {
+    "test": "node --test",
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check && node --test && node bin/treeferry.mjs --staged --fail-on warning"
+  }
+}

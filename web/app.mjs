@@ -1,0 +1,506 @@
+import { describe, displayPath, LIMITS } from '../src/rules.mjs';
+import { suggestName } from '../src/audit.mjs';
+import { markdown, measurement, platformNames, zipNote } from '../src/report.mjs';
+
+const $ = id => document.getElementById(id);
+const el = (tag, text, css) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (css) node.className = css;
+  return node;
+};
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS(svg.namespaceURI, 'use');
+  use.setAttribute('href', '#i-' + name);
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(use);
+  return svg;
+}
+function button(label, action, css = 'outline') {
+  const btn = el('button', label, css);
+  btn.type = 'button';
+  btn.onclick = action;
+  return btn;
+}
+const labels = {
+  offline: ['离线运行', 'Offline'],
+  help: ['使用说明', 'Help'],
+  headline: ['跨平台文件名检查', 'Check file names across platforms'],
+  lead: ['提前发现可能让 Git 检出或 ZIP 解压失败的路径，试试怎么改名。', 'Find Git checkout and ZIP extraction conflicts. Preview a rename before changing files.'],
+  sample: ['试用示例', 'Try example'],
+  drag: ['拖入 ZIP 文件或路径清单', 'Drop a ZIP or a path list here'],
+  formats: ['支持 ZIP、TXT 和 Git 路径清单，最多 10 万条路径', 'ZIP, TXT or Git path list · up to 100,000 entries'],
+  browse: ['选择文件', 'Choose file'],
+  folder: ['选择文件夹', 'Choose folder'],
+  paste: ['粘贴路径', 'Paste paths'],
+  privacy: ['本机处理，不上传文件，不改动原件', 'Processed locally. No uploads or changes to your files.'],
+  settings: ['检查选项', 'Options'],
+  footer: ['适用于 Windows、macOS 和 Linux', 'Windows, macOS and Linux'],
+  back: ['重新选择', 'New scan'],
+  download: ['导出报告', 'Export report'],
+  undo: ['撤销一步', 'Undo'],
+  reset: ['全部还原', 'Reset all'],
+  simulation: ['改名仅供预览，原文件保持不变。', 'Preview only. Your files remain unchanged.'],
+  cancel: ['取消', 'Cancel'],
+  busy: ['正在检查路径…', 'Checking names…']
+};
+
+let lang = location.hash === '#en' ? 'en' : 'zh';
+const tr = (zh, en) => lang === 'zh' ? zh : en;
+const label = key => tr(...labels[key]);
+const pretty = n => n.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US');
+const languageName = value => value === 'auto' ? tr('自动识别', 'Auto') : value === 'utf8' ? 'UTF-8' : value.toUpperCase();
+let options = { prefix: 32, encoding: 'auto' };
+let worker, activeSource, pendingSource, report, paths = [], tab = 'all', selected = 0, page = 0, filtered = [];
+let busyTimer, toastTimer;
+const pageSize = 40;
+const mobile = () => matchMedia('(max-width:760px)').matches;
+
+function translate() {
+  document.documentElement.lang = tr('zh-CN', 'en');
+  document.title = 'TreeFerry · ' + label('headline');
+  document.querySelectorAll('[data-i]').forEach(node => { node.textContent = label(node.dataset.i); });
+  $('language').textContent = tr('English', '中文');
+  $('close').setAttribute('aria-label', tr('关闭', 'Close'));
+  $('search').placeholder = tr('搜索路径或问题类型', 'Search paths or rules');
+  $('search').setAttribute('aria-label', $('search').placeholder);
+  $('settingSummary').textContent = tr('根目录预留 ' + options.prefix + ' 个单元 · ZIP 编码' + languageName(options.encoding),
+    'Root length ' + options.prefix + ' · ZIP ' + languageName(options.encoding));
+  if (report) render();
+}
+function toast(text) {
+  clearTimeout(toastTimer);
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3500);
+}
+function dialog(title, ...children) {
+  $('modalTitle').textContent = title;
+  $('modalBody').replaceChildren(...children);
+  $('modal').showModal();
+}
+function closeModal() { $('modal').close(); }
+function errorBox(message) {
+  dialog(tr('暂时无法完成', 'Unable to continue'), el('p', message), button(tr('知道了', 'OK'), closeModal, 'primary'));
+}
+function help() {
+  dialog(label('help'),
+    el('h3', tr('从哪里开始', 'Choose a source')),
+    el('p', tr('选择 ZIP、纯文本清单或本地文件夹。清单每行一条相对路径，用 / 分隔。目录以 / 结尾。也可以直接读取 git ls-files -z 生成的 UTF-8 清单。', 'Choose a ZIP, a text file or a folder. Use one relative path per line, with / between parts and a final / for directories. UTF-8 output from git ls-files -z also works.')),
+    el('h3', tr('为什么推荐 ZIP 或 Git 清单', 'Why prefer a ZIP or Git list?')),
+    el('p', tr('已经解压到本机的文件夹可能丢失冲突文件。文件夹模式只检查浏览器列出的文件名，略过 .git 和空目录。ZIP 模式仅读取尾部与目录信息，不解压。', 'Your file system may already have merged names. Folder mode sees the files your browser lists, excluding .git and empty directories. ZIP mode reads the tail and central directory without extracting.')),
+    el('h3', tr('如何处理结果', 'Review and rehearse')),
+    el('p', tr('点选问题，填写一个新名字并试改。试改目录时会同步更新下面的路径。导出 Markdown 或 JSON 方案后，在原仓库中自行改名并更新引用。', 'Select a finding and preview a new name. Renaming a folder also updates descendants. Export a Markdown or JSON plan and apply it in your repository, including any references.')),
+    el('h3', tr('检查范围', 'Scope')),
+    el('p', tr('按常见文件系统的规则估算。不同磁盘、编码和程序可能表现不同。无法验证文件内容、链接目标、归档完整性或解压安全性。', 'These are portability heuristics. File systems, encodings and applications vary. Contents, link targets, archive integrity and extraction safety are outside this check.')),
+    button(tr('返回', 'Close'), closeModal, 'primary'));
+}
+function chooseSettings() {
+  const length = el('input', undefined, 'field');
+  Object.assign(length, { type: 'number', id: 'prefix', min: '0', max: '259', step: '1', required: true, value: String(options.prefix) });
+  const rootLabel = el('label', tr('根目录预留长度（0–259）', 'Root length (0–259)'));
+  rootLabel.htmlFor = 'prefix';
+  const encoding = el('select', undefined, 'field');
+  encoding.id = 'encoding';
+  for (const code of ['auto', 'utf8', 'gb18030', 'cp437']) encoding.add(new Option(languageName(code), code));
+  encoding.value = options.encoding;
+  encoding.disabled = Boolean(report?.plan?.length && report.zip);
+  const encLabel = el('label', tr('ZIP 文件名编码', 'ZIP name encoding'));
+  encLabel.htmlFor = 'encoding';
+  const encHint = encoding.disabled ? tr('还原试改后可以切换编码。', 'Reset your plan to change the encoding.')
+    : tr('旧版中文 ZIP 出现乱码时可选 GB18030。已标记为 UTF-8 的名称始终按 UTF-8 读取。', 'Try GB18030 for older Chinese ZIP files. Names flagged as UTF-8 always use UTF-8.');
+  const save = () => {
+    if (!length.reportValidity()) return;
+    const next = { prefix: Number(length.value), encoding: encoding.value };
+    closeModal();
+    if (report) send({ type: 'settings', ...next });
+    else { options = next; translate(); }
+  };
+  dialog(label('settings'), rootLabel, length,
+    el('p', tr('按 UTF-16 单元计，包含最后的分隔符。C:\\src\\ 共 7 个单元。加上相对路径达到 260 时提醒。', 'Count UTF-16 units including the last separator. C:\\src\\ uses 7. We warn at a combined length of 260.'), 'note'),
+    encLabel, encoding, el('p', encHint, 'note'), button(tr('应用选项', 'Apply options'), save, 'primary'));
+}
+function paste() {
+  const box = el('textarea', undefined, 'field');
+  box.placeholder = 'src/Guide.md\nsrc/guide.md\nassets/aux/icon.svg';
+  box.spellcheck = false;
+  box.setAttribute('aria-label', label('paste'));
+  function run() {
+    if (!box.value.replace(/[\n\r]/gu, '')) { box.focus(); return; }
+    closeModal();
+    load({ kind: 'paste', text: box.value });
+  }
+  dialog(label('paste'), el('p', tr('每行一条相对路径，用 / 分隔。名称末尾的空格会保留。', 'One relative path per line. Use forward slashes. Trailing spaces are preserved.')),
+    box, button(tr('开始检查', 'Check paths'), run, 'primary'));
+  box.focus();
+}
+function confirmPlan(action) {
+  if (!report?.plan?.length) return action();
+  dialog(tr('放弃当前试改方案？', 'Discard your rename plan?'),
+    el('p', tr('未导出的试改记录会清空。原文件不受影响。', 'Unsaved proposals will be lost. The original files are unchanged.')),
+    button(tr('放弃方案', 'Discard plan'), () => { closeModal(); action(); }, 'primary'),
+    button(tr('取消', 'Cancel'), closeModal));
+}
+function showPlan() {
+  const steps = report.plan.map((step, i) => {
+    const row = el('div', undefined, 'step');
+    row.append(el('span', (i + 1) + ' · ' + tr('影响 ' + step.affected + ' 条路径', step.affected + ' affected entries')),
+      el('code', displayPath(step.from)), el('code', '→ ' + displayPath(step.to)));
+    return row;
+  });
+  dialog(tr('试改记录', 'Proposed renames'), el('p', label('simulation')), ...steps,
+    button(label('download'), () => { closeModal(); exportChoices(); }, 'primary'));
+}
+function exportChoices() {
+  function save(format) {
+    const md = format === 'md';
+    const bytes = md ? markdown(report, lang) : JSON.stringify(report, null, 2) + '\n';
+    const blob = new Blob([bytes], { type: md ? 'text/markdown;charset=utf-8' : 'application/json' });
+    const link = el('a');
+    link.download = 'treeferry-' + (report.plan?.length ? 'plan' : 'report') + '.' + format;
+    link.href = URL.createObjectURL(blob);
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    closeModal();
+  }
+  dialog(label('download'),
+    el('p', tr('导出所有问题和试改记录，不受当前筛选影响。报告包含路径名称，分享前请留意隐私。', 'Exports all findings and proposed renames, regardless of filters. Reports include path names. Review them before sharing.')),
+    button(tr('下载 Markdown 报告', 'Download Markdown'), () => save('md'), 'primary'),
+    button(tr('下载 JSON 数据', 'Download JSON'), () => save('json')));
+}
+
+function setBusy(value) {
+  clearTimeout(busyTimer);
+  $('busy').hidden = true;
+  document.querySelector('main').inert = value;
+  $('help').disabled = value;
+  $('language').disabled = value;
+  if (value) busyTimer = setTimeout(() => { $('busy').hidden = false; }, 240);
+}
+function home() {
+  worker?.terminate();
+  worker = pendingSource = activeSource = report = undefined;
+  paths = []; filtered = [];
+  setBusy(false);
+  $('search').value = '';
+  $('workspace').hidden = true;
+  $('welcome').hidden = false;
+  $('toast').hidden = true;
+  for (const id of ['rows', 'detail', 'fileTitle', 'notices', 'modalBody']) $(id).replaceChildren();
+  $('browse').focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+function send(data) {
+  if (!worker) {
+    const url = URL.createObjectURL(new Blob([$('worker-src').textContent], { type: 'text/javascript' }));
+    try {
+      worker = new Worker(url);
+    } catch {
+      return errorBox(tr('浏览器无法启动本机检查。请在新版 Edge、Chrome 或 Firefox 中打开这个文件。', 'Cannot start the local checker. Open this file in a recent Edge, Chrome or Firefox.'));
+    } finally { URL.revokeObjectURL(url); }
+    worker.onerror = () => {
+      home();
+      errorBox(tr('检查中断。请使用新版浏览器或缩小输入。', 'The checker stopped. Try a current browser or a smaller input.'));
+    };
+    worker.onmessage = ({ data: message }) => {
+      setBusy(false);
+      if (message.type === 'error') {
+        if (message.action === 'load') pendingSource = undefined;
+        return errorBox(message[lang]);
+      }
+      const old = report?.findings.length;
+      if (message.type === 'load') {
+        activeSource = pendingSource; pendingSource = undefined;
+        $('search').value = ''; tab = 'all';
+      }
+      report = message.report; paths = message.paths;
+      options = { prefix: report.prefix, encoding: message.encoding };
+      $('workspace').hidden = false;
+      $('welcome').hidden = true;
+      if (message.type !== 'load') {
+        $('search').value = ''; tab = 'all';
+      }
+      selected = page = 0;
+      translate();
+      if (message.type === 'rename') {
+        const delta = old - report.findings.length;
+        toast(tr('已试改，' + (delta >= 0 ? '减少 ' + delta : '新增 ' + (-delta)) + ' 项问题。原文件未变。',
+          'Preview updated. Findings ' + old + ' → ' + report.findings.length + '. No files changed.'));
+      }
+      $('fileTitle').focus({ preventScroll: true });
+      if (mobile() || message.type === 'load') window.scrollTo(0, 0);
+    };
+  }
+  setBusy(true);
+  worker.postMessage(data);
+}
+function load(source, name) {
+  pendingSource = { kind: source.kind, name };
+  send({ type: 'load', source, ...options });
+}
+function chooseFile(file) {
+  if (!file) return;
+  if (/\.(zip|jar|whl)$/iu.test(file.name)) load({ kind: 'zip', file }, file.name);
+  else if (/\.(txt|lst|paths|list|nul)$/iu.test(file.name)) load({ kind: 'list', file }, file.name);
+  else errorBox(tr('请选择 .zip、.jar、.whl 或 UTF-8 清单（.txt、.paths、.lst、.list、.nul）。文件夹请用“选择文件夹”。',
+    'Choose a .zip, .jar, .whl or a UTF-8 list (.txt, .paths, .lst, .list, .nul). Use the folder button for directories.'));
+}
+
+function render() {
+  const source = activeSource;
+  const name = source.name || (source.kind === 'sample' ? tr('示例清单', 'Example list') : tr('粘贴的路径', 'Pasted paths'));
+  $('fileTitle').textContent = displayPath(name);
+  $('fileTitle').title = displayPath(name);
+  const { entries, errors, warnings, longest, prefixBudget } = report.summary;
+  $('summary').replaceChildren();
+  for (const [value, title, css] of [[entries, tr('条路径', 'entries'), ''], [errors, tr('项错误', 'errors'), 'error'],
+    [warnings, tr('项提醒', 'warnings'), 'warning']]) {
+    const metric = el('div', undefined, 'metric ' + (value ? css : ''));
+    metric.append(el('b', pretty(value)), el('span', title));
+    $('summary').append(metric);
+  }
+  const notice = source.kind === 'folder'
+    ? tr('只检查浏览器列出的文件。已解压的目录可能丢失冲突文件，建议也检查原 ZIP。', 'Your file system may have merged files already. Check the original ZIP when available.')
+    : zipNote(report.zip, lang);
+  $('notices').textContent = notice;
+  $('notices').hidden = !notice;
+  $('history').hidden = !report.plan?.length;
+  if (report.plan) $('viewPlan').textContent = tr('查看 ' + report.plan.length + ' 步试改方案', 'View proposal (' + report.plan.length + ')');
+  $('rootBudget').textContent = tr('最长相对路径 ' + longest + ' 个 UTF-16 单元 · ' +
+    (prefixBudget >= 0 ? '兼容旧工具时，根目录最多可占 ' + prefixBudget + ' 个单元' : '请缩短路径或使用支持长路径的工具'),
+    'Longest path ' + longest + ' UTF-16 units · ' + (prefixBudget >= 0 ? 'Legacy root budget ' + prefixBudget : 'Exceeds the legacy limit'));
+  renderFilters();
+  filterRows();
+}
+function renderFilters() {
+  $('filters').replaceChildren();
+  for (const [key, text] of [['all', tr('全部问题', 'Findings')], ['error', tr('错误', 'Errors')],
+    ['warning', tr('提醒', 'Warnings')], ['paths', tr('路径', 'Paths')]]) {
+    const btn = button(text, () => {
+      tab = key; page = selected = 0;
+      renderFilters();
+      filterRows();
+      $('filters').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+    }, '');
+    btn.setAttribute('aria-pressed', String(tab === key));
+    $('filters').append(btn);
+  }
+}
+function filterRows() {
+  const term = $('search').value.trim().toLowerCase();
+  if (tab === 'paths') filtered = term ? paths.filter(path => path.toLowerCase().includes(term)) : paths;
+  else filtered = report.findings.filter(item => (tab === 'all' || item.level === tab) &&
+    (!term || (item.rule + ' ' + describe(item.rule, lang).title + ' ' + platformNames(item)).toLowerCase().includes(term) ||
+      item.paths.some(p => p.toLowerCase().includes(term))));
+  if (selected >= filtered.length) selected = page = 0;
+  renderRows();
+  detail();
+}
+
+function renderRows() {
+  const rows = $('rows');
+  rows.replaceChildren();
+  const pages = Math.ceil(filtered.length / pageSize);
+  const from = page * pageSize;
+  if (!filtered.length) {
+    const clean = !report.findings.length && tab === 'all' && !$('search').value;
+    const placeholder = el('div', undefined, 'empty');
+    placeholder.append(el('p', clean ? tr('没有待处理的问题', 'No open findings') : tr('没有匹配结果', 'No matches')));
+    if (!clean) placeholder.append(button(tr('清除筛选', 'Clear filters'), () => {
+      $('search').value = ''; tab = 'all'; selected = page = 0; renderFilters(); filterRows();
+    }, 'quiet'));
+    rows.append(placeholder);
+  }
+  for (const [i, item] of filtered.slice(from, from + pageSize).entries()) {
+    const index = from + i;
+    const plain = typeof item === 'string';
+    const btn = button('', () => {
+      selected = index;
+      for (const row of rows.querySelectorAll('button')) row.setAttribute('aria-current', String(row === btn));
+      detail();
+      if (mobile()) {
+        $('detail').focus({ preventScroll: true });
+        $('detail').scrollIntoView({ block: 'start' });
+      }
+    }, 'row' + (plain ? ' plain' : ''));
+    const token = icon(plain ? (item.endsWith('/') ? 'folder' : 'file') : item.level === 'error' ? 'error' : 'alert');
+    if (!plain) token.classList.add(item.level);
+    const words = el('div');
+    if (!plain) words.append(el('strong', describe(item.rule, lang).title));
+    const path = plain ? item : item.paths[0];
+    const extra = !plain && item.paths.length > 1 ? '  +' + (item.paths.length - 1) : '';
+    const short = displayPath(path);
+    const code = el('code', (short.length > 47 ? '…' + short.slice(-46) : short) + extra);
+    code.title = short;
+    words.append(code);
+    btn.setAttribute('aria-current', String(index === selected));
+    btn.append(token, words);
+    rows.append(btn);
+  }
+  $('pager').hidden = pages < 2;
+  if (pages > 1) {
+    function jump(delta) { page += delta; selected = page * pageSize; renderRows(); detail(); }
+    const prev = button(tr('上一页', 'Previous'), () => jump(-1), 'quiet');
+    const next = button(tr('下一页', 'Next'), () => jump(1), 'quiet');
+    prev.disabled = page === 0;
+    next.disabled = page === pages - 1;
+    $('pager').replaceChildren(prev, el('span', (page + 1) + ' / ' + pages), next);
+  }
+  rows.scrollTop = 0;
+}
+
+const filename = path => path.replace(/\/$/u, '').split('/').at(-1);
+function pathLine(path, rule) {
+  const row = el('div', undefined, 'path');
+  const isFolder = path.endsWith('/');
+  const body = el('div');
+  const code = el('code');
+  const name = filename(path);
+  const prefix = path.slice(0, path.length - name.length - (isFolder ? 1 : 0));
+  code.append(document.createTextNode(displayPath(prefix)));
+  if (rule) code.append(el('mark', displayPath(name) + (isFolder ? '/' : '')));
+  else code.append(document.createTextNode(displayPath(name) + (isFolder ? '/' : '')));
+  body.append(code);
+  if (rule?.startsWith('NORM')) {
+    const points = [...path];
+    const values = points.filter((ch, n) => ch.codePointAt(0) > 127 || /\p{M}/u.test(points[n + 1] ?? ''))
+      .slice(0, 32).map(ch => 'U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
+    body.append(el('code', values.join(' + '), 'unicode'));
+  }
+  row.append(icon(isFolder ? 'folder' : 'file'), body);
+  return row;
+}
+
+function renameControls(group, rule) {
+  const form = el('div', undefined, 'try');
+  form.append(el('h3', tr('试改名称', 'Preview a rename')));
+  let target = group[0];
+  const input = el('input', undefined, 'field');
+  input.type = 'text'; input.id = 'proposal'; input.autocomplete = 'off'; input.spellcheck = false;
+  function refresh() {
+    input.value = rule ? suggestName(target, rule) : filename(target);
+    input.setAttribute('aria-label', tr('新名称', 'New name'));
+  }
+  if (group.length > 1) {
+    const choose = el('select', undefined, 'field');
+    choose.id = 'target';
+    for (const [i, path] of group.slice(0, 100).entries()) {
+      choose.add(new Option((i + 1) + '. ' + displayPath(path), String(i)));
+    }
+    const selectLabel = el('label', tr('选择要改的路径', 'Path to rename'));
+    selectLabel.htmlFor = 'target';
+    choose.onchange = () => { target = group[Number(choose.value)]; refresh(); };
+    form.append(selectLabel, choose);
+  }
+  refresh();
+  const title = el('label', tr('新名称（不含上级路径）', 'New name only'));
+  title.htmlFor = 'proposal';
+  const controls = el('div', undefined, 'rename');
+  const rename = () => send({ type: 'rename', from: target, name: input.value });
+  const action = button(tr('试改并复查', 'Preview'), rename, 'primary small');
+  input.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); rename(); }
+  };
+  controls.append(input, action);
+  form.append(title, controls, el('p', tr('仅修改当前清单的副本。试改目录会同步更新下级路径。', 'Affects this preview only. Folder changes include descendants.'), 'note'));
+  return form;
+}
+
+function detail() {
+  const panel = $('detail');
+  const item = filtered[selected];
+  panel.replaceChildren();
+  if (!item) {
+    const clean = report.findings.length === 0 && tab === 'all' && !$('search').value.trim();
+    const center = el('div', undefined, 'empty');
+    center.append(icon(clean ? 'check' : 'search'), el('h2', clean ? tr('未发现路径问题', 'No names flagged') : tr('没有匹配的问题', 'No matching findings')),
+      el('p', clean ? tr('当前清单通过了已启用的规则。检查范围仅限名称，不包含内容或链接目标。', 'The current list passes these rules. File contents and link targets were not checked.')
+        : tr('请换一个关键词，或清除筛选。', 'Try a different search term or filter.')));
+    if (clean) center.append(button(tr('查看路径清单', 'View paths'), () => {
+      tab = 'paths'; $('search').value = ''; selected = page = 0; renderFilters(); filterRows();
+    }, 'outline small'));
+    panel.append(center);
+    return;
+  }
+  if (typeof item === 'string') {
+    panel.append(el('h2', tr('路径详情', 'Path details')), pathLine(item),
+      el('p', item.replace(/\/$/u, '').length + tr(' 个 UTF-16 单元', ' UTF-16 units')));
+    if (!report.findings.some(f => (f.rule === 'RELATIVE' || f.rule === 'DUPLICATE') && f.paths.includes(item))) {
+      panel.append(renameControls([item]));
+    }
+    return;
+  }
+  const { title, why, fix } = describe(item.rule, lang);
+  const top = el('div', undefined, 'topline');
+  top.append(el('span', item.level === 'error' ? tr('错误', 'Error') : tr('提醒', 'Warning'), 'tag ' + item.level),
+    el('span', platformNames(item)), el('code', item.rule));
+  panel.append(top, el('h2', title), el('p', why));
+  const list = el('div', undefined, 'pathlist');
+  for (const path of item.paths.slice(0, 100)) list.append(pathLine(path, item.rule));
+  panel.append(list);
+  if (item.paths.length > 100) panel.append(el('p', tr('显示前 100 条，其余请导出报告查看。', 'First 100 shown. Export to view all.')));
+  if (measurement(item, lang)) panel.append(el('p', measurement(item, lang)));
+  panel.append(el('p', fix, 'advice'));
+  if (item.rule === 'WIN_LENGTH') {
+    const path = item.paths[0];
+    const choices = [path];
+    for (let n = 0; n < path.length - 1; n++) if (path[n] === '/') choices.push(path.slice(0, n + 1));
+    choices.sort((a, b) => filename(b).length - filename(a).length);
+    panel.append(renameControls(choices, item.rule));
+  } else if (item.rule !== 'RELATIVE' && item.rule !== 'DUPLICATE') panel.append(renameControls(item.paths, item.rule));
+}
+
+$('help').onclick = help;
+$('language').onclick = () => { lang = tr('en', 'zh'); translate(); };
+$('close').onclick = closeModal;
+$('initialSettings').onclick = $('resultSettings').onclick = chooseSettings;
+$('browse').onclick = () => $('filePicker').click();
+$('folder').onclick = () => $('folderPicker').click();
+$('folder').hidden = !('webkitdirectory' in $('folderPicker'));
+$('filePicker').onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  chooseFile(file);
+};
+$('folderPicker').onchange = event => {
+  const files = event.target.files;
+  const name = files[0]?.webkitRelativePath.split('/')[0];
+  const names = [];
+  for (const file of files) {
+    const parts = file.webkitRelativePath.split('/').slice(1);
+    if (!parts.length || parts.includes('.git')) continue;
+    names.push(parts.join('/'));
+    if (names.length > LIMITS.entries) break;
+  }
+  event.target.value = '';
+  if (name) load({ kind: 'folder', paths: names }, name);
+};
+$('paste').onclick = paste;
+$('sample').onclick = () => load({ kind: 'sample', text: exampleList });
+$('back').onclick = () => confirmPlan(home);
+$('undo').onclick = () => send({ type: 'undo' });
+$('reset').onclick = () => confirmPlan(() => send({ type: 'reset' }));
+$('viewPlan').onclick = showPlan;
+$('download').onclick = exportChoices;
+$('cancel').onclick = home;
+$('search').oninput = () => { selected = page = 0; filterRows(); };
+for (const event of ['dragover', 'drop']) {
+  window.addEventListener(event, e => {
+    if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+  });
+}
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('dragging'); };
+$('drop').ondragleave = e => { if (!$('drop').contains(e.relatedTarget)) $('drop').classList.remove('dragging'); };
+$('drop').ondrop = e => {
+  e.preventDefault();
+  $('drop').classList.remove('dragging');
+  if (e.dataTransfer.files.length !== 1 || e.dataTransfer.items[0]?.webkitGetAsEntry?.()?.isDirectory) {
+    return errorBox(tr('请拖入一个文件。检查目录请用“选择文件夹”。', 'Drop one file, or use Choose folder for directories.'));
+  }
+  chooseFile(e.dataTransfer.files[0]);
+};
+translate();

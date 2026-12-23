@@ -2,7 +2,7 @@
 'use strict';
 // src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -409,6 +409,8 @@ function demoPath(path, part, points) {
 function show() {
   const { item, paths, report } = runDemo(active, done);
   const clean = report.findings.length === 0;
+  byId('openExample').hash = local('zh-', 'en-') + active;
+  byId('otherLanguage').hash = active;
   for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.case === active));
   byId('paths').replaceChildren(...paths.map((path, i) => {
     const changed = clean && item.entries[i] !== path;

@@ -1,6 +1,6 @@
 # TreeFerry
 
-[简体中文](README.zh-CN.md) · [Offline checker](TreeFerry.html) · [Rules](docs/rules.md) · [Reproduce two fixes](docs/cases.md)
+[简体中文](README.zh-CN.md) · [Download TreeFerry.html](https://github.com/cjy-cwj/treeferry/releases/download/v0.1.0/TreeFerry.html) · [Release notes](https://github.com/cjy-cwj/treeferry/releases/tag/v0.1.0) · [Rules](docs/rules.md) · [Reproduce two fixes](docs/cases.md)
 
 Catch file names that can break a Windows checkout, merge on macOS or exceed a common Linux name limit. Check **a Git tree before checkout** or **the names in a ZIP before extraction**. Rehearse renames on a copy of the path list.
 
@@ -15,7 +15,7 @@ A pull request adds `docs/Guide.md`. An unchanged file is already named `docs/gu
 
 ## Try it offline
 
-1. Download [TreeFerry.html](TreeFerry.html) using GitHub's **Download raw file** button, or open the copy inside the source ZIP.
+1. [Download the offline checker](https://github.com/cjy-cwj/treeferry/releases/download/v0.1.0/TreeFerry.html), or open [TreeFerry.html](TreeFerry.html) in an extracted source ZIP.
 2. Open the file in a current browser, choose **English**, then **Try example**. The initial list contains ten paths, four errors and one warning.
 3. Choose a finding and **Preview** a different name. A folder preview includes its descendants. Undo a step or export the remaining findings and proposed names as Markdown or JSON.
 
@@ -51,7 +51,7 @@ Exit codes are **0** below threshold, **1** for findings at or above threshold, 
 
 ## Check pull requests
 
-Copy [examples/pull-request.yml](examples/pull-request.yml) into your repository's `.github/workflows/` directory. The example uses a Linux runner, read-only repository access and the base commit supplied by GitHub. Pin the TreeFerry step to a reviewed commit SHA for production use.
+Copy [examples/pull-request.yml](examples/pull-request.yml) into your repository's `.github/workflows/` directory. The example uses a Linux runner, read-only repository access and the base commit supplied by GitHub. It pins TreeFerry to the exact commit for [v0.1.0](https://github.com/cjy-cwj/treeferry/releases/tag/v0.1.0).
 
 A full history checkout in that example makes both revisions available. Run on a case-sensitive runner so checkout itself can succeed. The action reads the Git tree and does not execute the inspected project's files. It emits at most 50 annotations. The exit status considers every finding.
 

@@ -1,6 +1,6 @@
 # TreeFerry 跨平台文件名检查
 
-[English](README.md) · [打开离线版](TreeFerry.html) · [规则与限制](docs/rules.md) · [真实案例](docs/cases.md)
+[English](README.md) · [直接下载离线版](https://github.com/cjy-cwj/treeferry/releases/download/v0.1.0/TreeFerry.html) · [版本说明](https://github.com/cjy-cwj/treeferry/releases/tag/v0.1.0) · [规则与限制](docs/rules.md) · [真实案例](docs/cases.md)
 
 在发布源码前，找出会让 Windows 无法创建文件、让 macOS 合并路径，或让 Linux 文件名超过常见长度限制的问题。支持 Git 仓库、ZIP、文件夹和路径清单。
 
@@ -8,7 +8,7 @@
 
 ## 不用安装，先试一遍
 
-1. 打开 [TreeFerry.html](TreeFerry.html)。在 GitHub 上请点文件页面右上角的下载按钮，保存后用新版浏览器打开。使用源码压缩包时，先解压，再双击 HTML 文件。
+1. [下载 TreeFerry.html](https://github.com/cjy-cwj/treeferry/releases/download/v0.1.0/TreeFerry.html)，双击后用新版浏览器打开。已有源码压缩包时，先解压，再打开其中的 [TreeFerry.html](TreeFerry.html)。
 2. 点 **试用示例**。10 条路径里有 4 项错误和 1 项提醒。点选左侧的问题，右侧会展示涉及的路径和原因。
 3. 选中 `python/xnvme-core/aux/`，用 `auxiliary` 试改。该目录下的路径会跟着更新，错误数从 4 降到 3。
 4. 点 **导出报告**，保存 Markdown 或 JSON。报告包括试改步骤和剩余问题。实际改名时还需要更新引用并重新测试。
@@ -45,7 +45,7 @@ node bin/treeferry.mjs --repo ../my-project --ref HEAD --base origin/main --lang
 
 ## 给仓库接入检查
 
-把 [工作流示例](examples/pull-request.yml) 放进你维护的仓库的 `.github/workflows/` 目录。示例用 Linux 运行器检出合并结果，与目标分支的基准提交比较。正式使用时，建议把示例中的 `@main` 固定为你已查看过的完整提交 SHA。GitHub 注释最多展示前 50 项，退出码仍按全部问题计算。
+把 [工作流示例](examples/pull-request.yml) 放进你维护的仓库的 `.github/workflows/` 目录。示例已固定到 [v0.1.0](https://github.com/cjy-cwj/treeferry/releases/tag/v0.1.0) 的完整提交 SHA，在 Linux 上检出合并结果，与目标分支的基准提交比较。GitHub 注释最多展示前 50 项，退出码仍按全部问题计算。
 
 [真实案例与复现方法](docs/cases.md) 对照了 xNVMe 和 aprender 两次历史修复的前后版本。这些数据用于验证工具，不能据此认定上游项目正在使用 TreeFerry。
 

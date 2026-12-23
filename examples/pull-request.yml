@@ -1,5 +1,5 @@
 # Copy this into .github/workflows/ in a repository you maintain.
-# For a stable dependency, pin TreeFerry to a full, reviewed commit SHA.
+# Review and update the pinned commit when upgrading TreeFerry.
 name: Portable paths
 on: pull_request
 permissions:
@@ -13,7 +13,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: cjy-cwj/treeferry@main
+      - uses: cjy-cwj/treeferry@a03e9a2650a3645bc6735ee4be27b23206af41ae # v0.1.0
         with:
           base: ${{ github.event.pull_request.base.sha }}
           threshold: error

@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { VERSION } from '../src/rules.mjs';
+import { demos } from '../site/demos.mjs';
 import { root, read, pack } from './pack.mjs';
 const parts = {
   VERSION,
@@ -8,7 +9,9 @@ const parts = {
   SAMPLE: JSON.stringify(await read('examples/windows-and-macos.txt')).replaceAll('<', '\\u003c'),
   BEFORE: JSON.stringify(await read('examples/before.txt')).replaceAll('<', '\\u003c'),
   AFTER: JSON.stringify(await read('examples/after.txt')).replaceAll('<', '\\u003c'),
-  APP: await pack(['src/rules.mjs', 'src/audit.mjs', 'src/report.mjs', 'web/app.mjs'])
+  LESSONS: JSON.stringify(Object.fromEntries(Object.entries(demos).map(([key, demo]) =>
+    [key, demo.entries.join('\n')]))).replaceAll('<', '\\u003c'),
+  APP: await pack(['src/rules.mjs', 'src/audit.mjs', 'src/report.mjs', 'web/search.mjs', 'web/app.mjs'])
 };
 const html = (await read('web/page.html')).replace(/@@([A-Z]+)@@/gu, (_, part) => {
   if (!Object.hasOwn(parts, part)) throw new Error('Unknown template slot ' + part);

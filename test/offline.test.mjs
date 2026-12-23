@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { audit, parseList, suggestName } from '../src/audit.mjs';
 import { markdown } from '../src/report.mjs';
 import { VERSION } from '../src/rules.mjs';
+import { demos } from '../site/demos.mjs';
+import { exampleRoute } from '../web/search.mjs';
 const html = readFileSync(new URL('../TreeFerry.html', import.meta.url), 'utf8');
 const sample = readFileSync(new URL('../examples/windows-and-macos.txt', import.meta.url), 'utf8');
 const settings = { prefix: 32, encoding: 'auto' };
@@ -51,6 +53,33 @@ test('the embedded sample can be rehearsed to zero, exported, undone and reset',
   assert.equal(undone.report.findings.length, 1);
   assert.equal(undone.report.plan.length, 4);
   assert.deepEqual((await send({ type: 'reset' })).report, original);
+});
+
+test('only fixed lesson identifiers can open the offline examples', () => {
+  const lessons = JSON.parse(html.match(/const lessons = (.*);/u)[1]);
+  for (const lang of ['en', 'zh']) {
+    for (const key of [undefined, 'demo', ...Object.keys(demos)]) {
+      assert.deepEqual(exampleRoute('#' + lang + (key ? '-' + key : ''), lessons), { lang, key });
+    }
+  }
+  for (const key of ['', 'constructor', '__proto__', 'unknown', 'case.txt', 'device%2F', 'demo?path=secret']) {
+    assert.equal(exampleRoute('#zh-' + key, lessons), null);
+  }
+});
+
+test('each standalone lesson matches the public example and can be undone', async () => {
+  const lessons = JSON.parse(html.match(/const lessons = (.*);/u)[1]);
+  assert.deepEqual(Object.keys(lessons), Object.keys(demos));
+  const send = createWorker();
+  for (const [key, item] of Object.entries(demos)) {
+    const shot = await send({ type: 'load', ...settings, source: { kind: 'sample', text: lessons[key] } });
+    assert.deepEqual(shot.paths, item.entries);
+    assert.deepEqual(shot.report.findings.map(f => f.rule), [item.rule]);
+    const applied = await send({ type: 'rename', from: item.from, name: item.name });
+    assert.equal(applied.report.findings.length, 0);
+    assert.equal(applied.report.plan[0].affected, key === 'device' ? 2 : 1);
+    assert.deepEqual((await send({ type: 'undo' })).paths, item.entries);
+  }
 });
 
 test('release comparison demo uses the real worker and never conceals earlier problems in full mode', async () => {

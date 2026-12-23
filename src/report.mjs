@@ -3,6 +3,42 @@ import { describe, displayPath } from './rules.mjs';
 const operatingSystems = { windows: 'Windows', macos: 'macOS', linux: 'Linux' };
 export const platformNames = item => item.platforms.map(p => operatingSystems[p]).join(' · ');
 
+// Locate the differing span in code points, so long shared directories don't
+// bury the accent and UTF-16 surrogate pairs never get split in the label.
+export function unicodeHints(paths) {
+  if (paths.length < 2) return [];
+  const first = [...paths[0]];
+  let left = first.length, right = first.length;
+  for (let n = 1; n < paths.length; n++) {
+    const points = [...paths[n]];
+    let i = 0;
+    while (i < left && points[i] === first[i]) i++;
+    left = i;
+    i = 0;
+    while (i < right && points.at(-1 - i) === first.at(-1 - i)) i++;
+    right = i;
+  }
+  return paths.map(path => {
+    const points = [...path];
+    const end = points.length - right;
+    const diff = points.slice(left, Math.min(left + 8, end));
+    const hex = diff.map(ch => 'U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
+    return (hex.join(' + ') || '∅') + (end - left > 8 ? ' …' : '');
+  });
+}
+
+function labelsFor(issue) {
+  return issue.rule.startsWith('NORM_') ? unicodeHints(issue.paths) : [];
+}
+
+// Once the conflict is fixed, the other spelling may no longer appear in
+// the report. Keep the source spelling identifiable in the proposed plan.
+export function sourceHint(path) {
+  const nfc = path.normalize('NFC');
+  const alternate = nfc === path ? path.normalize('NFD') : nfc;
+  return alternate === path ? '' : unicodeHints([path, alternate])[0];
+}
+
 export function measurement(item, lang = 'en') {
   const zh = lang === 'zh';
   if (item.copies) return zh ? item.copies + ' 个副本' : item.copies + ' copies';
@@ -17,8 +53,9 @@ export function summaryText(report, lang = 'en') {
   const ignored = report.comparison?.ignored;
   if (lang === 'zh') return entries + ' 条路径，' + errors + ' 项错误，' + warnings + ' 项提醒' +
     (ignored !== undefined ? '。已忽略 ' + ignored + ' 项原有问题' : '');
-  return entries + ' entries, ' + errors + ' errors, ' + warnings + ' warnings' +
-    (ignored !== undefined ? '. Skipped ' + ignored + ' existing findings' : '');
+  return entries + (entries === 1 ? ' entry, ' : ' entries, ') + errors + (errors === 1 ? ' error, ' : ' errors, ') +
+    warnings + (warnings === 1 ? ' warning' : ' warnings') +
+    (ignored !== undefined ? '. Skipped ' + ignored + (ignored === 1 ? ' existing finding' : ' existing findings') : '');
 }
 
 export function zipNote(info, lang = 'en') {
@@ -31,7 +68,7 @@ export function zipNote(info, lang = 'en') {
       : 'Unflagged names decoded as ' + labels + '. Change the ZIP encoding if names look wrong.');
   }
   if (info.links) notes.push(zh ? '发现 ' + info.links + ' 个符号链接，仅检查名称。'
-    : info.links + ' symlinks detected. Only names were checked.');
+    : info.links + (info.links === 1 ? ' symlink' : ' symlinks') + ' detected. Only names were checked.');
   return notes.join(' ');
 }
 
@@ -56,7 +93,8 @@ export function markdown(report, lang = 'en') {
   if (report.plan?.length) {
     out.push(zh ? '## 试改方案（原文件未修改）' : '## Proposed renames (no files changed)', '');
     for (const step of report.plan) {
-      out.push(line(step.from) + ' → ' + line(step.to).trimStart() + '  (' + step.affected + ')');
+      const hint = sourceHint(step.from);
+      out.push(line(step.from) + (hint ? '  [' + hint + ']' : '') + ' → ' + line(step.to).trimStart() + '  (' + step.affected + ')');
     }
     out.push('', zh ? '以下是应用上述方案后的模拟结果。' : 'Findings below reflect the simulation.', '');
   }
@@ -68,8 +106,9 @@ export function markdown(report, lang = 'en') {
   for (const issue of report.findings) {
     const { title, why, fix } = describe(issue.rule, lang);
     const level = zh ? (issue.level === 'error' ? '错误' : '提醒') : issue.level;
-    out.push('## ' + level + ' · ' + title + ' (' + issue.rule + ')', '',
-      platformNames(issue), '', ...issue.paths.map(line));
+    const hints = labelsFor(issue);
+    out.push('## ' + level + ' · ' + title + ' (' + issue.rule + ')', '', platformNames(issue), '');
+    for (const [i, path] of issue.paths.entries()) out.push(line(path) + (hints[i] ? '  [' + hints[i] + ']' : ''));
     if (measurement(issue, lang)) out.push(line(measurement(issue, lang)));
     out.push('', why, '', fix, '');
   }
@@ -96,17 +135,21 @@ export function renderReport(report, { format = 'text', lang = 'en' } = {}) {
   const max = format === 'github' ? 50 : report.findings.length;
   for (const issue of report.findings.slice(0, max)) {
     const { title, fix } = describe(issue.rule, lang);
+    const hints = labelsFor(issue);
     const files = issue.paths.map(displayPath);
+    const suffix = i => hints[i] ? ' [' + hints[i] + ']' : '';
     const extra = measurement(issue, lang);
     if (format === 'github') {
       const file = issue.paths[0];
       const where = !file.endsWith('/') && issue.rule !== 'RELATIVE' && file === files[0] && file.length < 512
         ? 'file=' + escProperty(file) + ',' : '';
-      const message = [title, files.slice(0, 4).join(' ↔ ').slice(0, 1200), extra, fix].filter(Boolean).join(' · ');
+      const message = [title, files.slice(0, 4).map((name, i) => name + suffix(i)).join(' ↔ ').slice(0, 1200), extra, fix].filter(Boolean).join(' · ');
       out.push('::' + issue.level + ' ' + where + 'title=TreeFerry ' + issue.rule + '::' + escCommand(message));
     } else {
-      out.push('', '[' + issue.level + '] ' + issue.rule + ' · ' + title + ' · ' + platformNames(issue),
-        ...files.map(name => '  ' + JSON.stringify(name)), ...(extra ? ['  ' + extra] : []), '  → ' + fix);
+      out.push('', '[' + issue.level + '] ' + issue.rule + ' · ' + title + ' · ' + platformNames(issue));
+      for (const [i, name] of files.entries()) out.push('  ' + JSON.stringify(name) + suffix(i));
+      if (extra) out.push('  ' + extra);
+      out.push('  → ' + fix);
     }
   }
   if (report.findings.length > max) out.push(lang === 'zh' ? '只显示前 50 项，使用 JSON 获取完整结果。'

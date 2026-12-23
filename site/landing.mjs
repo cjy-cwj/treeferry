@@ -23,6 +23,8 @@ function demoPath(path, part, points) {
 function show() {
   const { item, paths, report } = runDemo(active, done);
   const clean = report.findings.length === 0;
+  byId('openExample').hash = local('zh-', 'en-') + active;
+  byId('otherLanguage').hash = active;
   for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.case === active));
   byId('paths').replaceChildren(...paths.map((path, i) => {
     const changed = clean && item.entries[i] !== path;

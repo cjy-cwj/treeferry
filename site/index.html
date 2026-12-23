@@ -29,7 +29,7 @@
   <header><div class="wrap top">
     <a class="brand" href="./"><img src="{{dir}}mark.svg" width="39" height="39" alt="">TreeFerry</a>
     <nav>
-      <a lang="{{otherLang}}" href="{{otherUrl}}">{{otherLabel}}</a>
+      <a id="otherLanguage" lang="{{otherLang}}" href="{{otherUrl}}">{{otherLabel}}</a>
       <a class="docs" href="{{readme}}">{{docs}}</a>
       <a class="source" href="{{repo}}">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
@@ -67,6 +67,7 @@
             <button type="button" id="share" disabled>{{share}}</button>
           </div>
           <div id="shareStatus" role="status" hidden></div>
+          <a id="openExample" href="{{dir}}TreeFerry.html#{{lang}}-case">{{openExample}} <span aria-hidden="true">→</span></a>
           <noscript>{{noScript}}</noscript>
         </div>
       </article>

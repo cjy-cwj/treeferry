@@ -27,6 +27,8 @@ test('the two public pages link to one self-contained artifact with no third-par
     assert.doesNotMatch(html, /\{\{|\}\}/u);
     assert.ok(html.includes("connect-src 'none'"));
     assert.ok(html.includes('TreeFerry.html#' + lang + '-demo'));
+    assert.ok(html.includes('TreeFerry.html#' + lang + '-case'));
+    assert.ok(html.includes('id="openExample"'));
     for (const [, attr, value] of html.matchAll(/(href|src)="([^"]+)"/gu)) {
       const url = new URL(value, site + page);
       if (attr === 'src') assert.ok(url.href.startsWith(site));

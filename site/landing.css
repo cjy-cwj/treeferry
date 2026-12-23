@@ -68,6 +68,9 @@ mark{background:#ffdfb0;color:#8e3520;padding:0 1px;border-radius:3px}
 #preview:hover{background:#c5e7d7}
 #share{text-decoration:underline;text-underline-offset:4px;padding:8px 0}
 #shareStatus{overflow-wrap:anywhere;color:var(--green);font-size:13px}
+#openExample{display:block;margin-top:16px;border-top:1px solid #e1e7e2;padding-top:13px;color:var(--green);font-size:14px}
+#openExample span{margin-left:5px}
+#openExample:hover{text-decoration:underline;text-underline-offset:4px}
 .band{background:#073f37;color:#fff}
 .duo{padding:65px 0}
 .duo .eyebrow{color:#ffda92}
@@ -121,4 +124,8 @@ h2{font-size:clamp(26px,3vw,38px);line-height:1.25;letter-spacing:-.04em}
   .preview button{font-size:12px}.source{padding:5px 8px}.source span{margin:0}
   .delta{font-size:13px}.delta span,.total small{font-size:11px}
   #paths small{flex-basis:100%;margin-left:28px}.finding strong{font-size:15px}.finding span{font-size:11px}
+}
+@media(max-width:360px){
+  .brand{font-size:19px;gap:7px}.brand img{width:28px;height:28px}
+  nav{font-size:13px;gap:11px;white-space:nowrap}.source span{display:none}
 }

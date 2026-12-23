@@ -8,6 +8,12 @@
 
 [版本说明](CHANGELOG.md) · [规则与限制](docs/rules.md) · [复现真实案例](docs/cases.md) · [反馈误报或漏报](https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md)
 
+## 用两条路径试一次
+
+打开[保留名示例](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-device)，把 `assets/aux/` 试改成 `auxiliary`。点“查看 1 步试改方案”，可以看到这个目录下的两条路径一起变了。点“撤销一步”可还原。
+
+[重音字符示例](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-unicode)中，两行都显示为 `Café.svg`。在“路径”里搜 `Café`，两行都能找到。回到“全部问题”，在试改菜单中用 `U+00E9` 和 `U+0065 + U+0301` 区分两种写法，选一条试改为 `Cafe-alt.svg`。示例使用内置清单，链接不包含你的文件名。
+
 ## 只看这次新增的问题
 
 例如，仓库里原来有 `docs/guide.md`，这次提交增加了 `docs/Guide.md`。只看改动文件会漏掉这一对冲突。TreeFerry 先检查完整目录树，再对比旧版本，能单独报出这次新增的问题。

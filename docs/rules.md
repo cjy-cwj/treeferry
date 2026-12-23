@@ -27,6 +27,8 @@ Paths are relative, use `/` as a separator and have a final `/` for directories.
 
 ## Comparison model
 
+For normalization collisions the browser, text, Markdown and GitHub output show code points from the differing span, excluding a shared prefix and suffix. A hint shows at most eight code points, with an ellipsis for longer spans. The browser search decomposes both the lowercased query and the candidate to Unicode NFD. Only the search key changes. The preview and JSON report retain exact input spellings.
+
 The scanner groups paths using JavaScript's locale-independent `toLowerCase()`. It separately groups the resulting keys by canonical NFC and Windows suffix trimming. It reports a second-stage collision only when distinct keys join. A file/directory conflict is classified before a same-kind case or normalization conflict. Every retained group is sorted deterministically. No pairwise list of all possible collisions is constructed.
 
 These are approximations. APFS and NTFS can use different tables and versions. Case-sensitive volumes, 8.3 aliases, platform-specific punctuation mapping, reserved Git administrative names, encoding changes, alternate extraction behavior and the distinction between all Unicode case folds are outside this model. The scanner does not resolve links or validate path references in source code.

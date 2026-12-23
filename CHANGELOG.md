@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- Search for either Unicode spelling of a name such as `Café.svg` to find both paths. The rename picker, text reports, Markdown and GitHub annotations show the differing code points. Renames and JSON still use the original spelling.
+- Open any of the three public examples in the full checker to try a different name, undo the change or export a plan. Switching languages on the project page keeps the selected example.
+
+### 中文
+
+用任一种写法搜索 `Café.svg`，都能找到两条路径。试改菜单和文字报告会标出不同的 Unicode 码位。试改只影响所选写法，JSON 仍保留原始名称。网站上的三个示例都能在完整检查器中打开，支持自选名称、撤销和导出。
+
 ## 0.2.0
 
 - Compare an earlier ZIP or path list against the current version in the browser or with `--base-zip` and `--base-list`.

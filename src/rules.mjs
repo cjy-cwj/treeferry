@@ -1,5 +1,5 @@
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 export const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024

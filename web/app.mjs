@@ -1,6 +1,7 @@
 import { describe, displayPath, LIMITS } from '../src/rules.mjs';
 import { suggestName } from '../src/audit.mjs';
-import { markdown, measurement, platformNames, zipNote } from '../src/report.mjs';
+import { markdown, measurement, platformNames, sourceHint, unicodeHints, zipNote } from '../src/report.mjs';
+import { exampleRoute, searchKey } from './search.mjs';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, css) => {
@@ -54,8 +55,8 @@ const labels = {
 };
 
 // Recognize only fixed example identifiers. No visitor-supplied paths in URLs.
-let lang = /^#en(?:-demo)?$/u.test(location.hash) ? 'en'
-  : /^#zh(?:-demo)?$/u.test(location.hash) || /^zh/iu.test(navigator.language) ? 'zh' : 'en';
+const route = exampleRoute(location.hash, lessons);
+let lang = route?.lang ?? (/^zh/iu.test(navigator.language) ? 'zh' : 'en');
 const tr = (zh, en) => lang === 'zh' ? zh : en;
 const label = key => tr(...labels[key]);
 const pretty = n => n.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US');
@@ -158,8 +159,11 @@ function confirmPlan(action) {
 function showPlan() {
   const steps = report.plan.map((step, i) => {
     const row = el('div', undefined, 'step');
-    row.append(el('span', (i + 1) + ' · ' + tr('影响 ' + step.affected + ' 条路径', step.affected + ' affected entries')),
-      el('code', displayPath(step.from)), el('code', '→ ' + displayPath(step.to)));
+    const hint = sourceHint(step.from);
+    row.append(el('span', (i + 1) + ' · ' + tr('影响 ' + step.affected + ' 条路径',
+      step.affected + (step.affected === 1 ? ' affected entry' : ' affected entries'))), el('code', displayPath(step.from)));
+    if (hint) row.append(el('code', hint, 'unicode'));
+    row.append(el('code', '→ ' + displayPath(step.to)));
     return row;
   });
   dialog(tr('试改记录', 'Proposed renames'), el('p', label('simulation')), ...steps,
@@ -202,7 +206,7 @@ function home() {
   $('search').value = '';
   $('workspace').hidden = true;
   $('welcome').hidden = false;
-  if (location.protocol !== 'file:' && /^#(?:en|zh)-demo$/u.test(location.hash)) history.replaceState(null, '', '#' + lang);
+  if (location.protocol !== 'file:' && exampleRoute(location.hash, lessons)?.key) history.replaceState(null, '', '#' + lang);
   $('toast').hidden = true;
   for (const id of ['rows', 'detail', 'fileTitle', 'notices', 'modalBody', 'comparison']) $(id).replaceChildren();
   $('browse').focus({ preventScroll: true });
@@ -280,7 +284,8 @@ function renderComparison() {
   const heading = el('div');
   heading.append(el('strong', tr('只看新增问题', 'New findings only')),
     el('span', tr('上版 ', 'Earlier file ')), el('code', displayPath(earlierName || 'before.txt')),
-    el('span', tr(' · 已忽略 ' + info.ignored + ' 项原有问题', ' · ' + info.ignored + ' existing findings omitted')));
+    el('span', tr(' · 已忽略 ' + info.ignored + ' 项原有问题',
+      ' · ' + info.ignored + (info.ignored === 1 ? ' existing finding omitted' : ' existing findings omitted'))));
   row.append(heading, button(tr('退出对比', 'End comparison'), () => send({ type: 'baseline', source: null }), 'quiet'));
   panel.append(row);
   if (roots) {
@@ -305,7 +310,7 @@ function render() {
   const { entries, errors, warnings, longest, prefixBudget } = report.summary;
   $('summary').replaceChildren();
   const delta = report.comparison ? tr('项新增', 'new ') : tr('项', '');
-  for (const [value, title, css] of [[entries, tr('条路径', 'entries'), ''], [errors, delta + tr('错误', errors === 1 ? 'error' : 'errors'), 'error'],
+  for (const [value, title, css] of [[entries, tr('条路径', entries === 1 ? 'entry' : 'entries'), ''], [errors, delta + tr('错误', errors === 1 ? 'error' : 'errors'), 'error'],
     [warnings, delta + tr('提醒', warnings === 1 ? 'warning' : 'warnings'), 'warning']]) {
     const metric = el('div', undefined, 'metric ' + (value ? css : ''));
     metric.append(el('b', pretty(value)), el('span', title));
@@ -340,11 +345,11 @@ function renderFilters() {
   }
 }
 function filterRows() {
-  const term = $('search').value.trim().toLowerCase();
-  if (tab === 'paths') filtered = term ? paths.filter(path => path.toLowerCase().includes(term)) : paths;
+  const term = searchKey($('search').value.trim());
+  if (tab === 'paths') filtered = term ? paths.filter(path => searchKey(path).includes(term)) : paths;
   else filtered = report.findings.filter(item => (tab === 'all' || item.level === tab) &&
-    (!term || (item.rule + ' ' + describe(item.rule, lang).title + ' ' + platformNames(item)).toLowerCase().includes(term) ||
-      item.paths.some(p => p.toLowerCase().includes(term))));
+    (!term || searchKey(item.rule + ' ' + describe(item.rule, lang).title + ' ' + platformNames(item)).includes(term) ||
+      item.paths.some(p => searchKey(p).includes(term))));
   if (selected >= filtered.length) selected = page = 0;
   renderRows();
   detail();
@@ -356,7 +361,7 @@ function renderRows() {
   const pages = Math.ceil(filtered.length / pageSize);
   const from = page * pageSize;
   if (!filtered.length) {
-    const clean = !report.findings.length && tab === 'all' && !$('search').value;
+    const clean = !report.findings.length && tab === 'all' && !$('search').value.trim();
     const placeholder = el('div', undefined, 'empty');
     placeholder.append(el('p', clean ? (report.comparison ? tr('没有新增问题', 'No new findings') :
       tr('没有待处理的问题', 'No open findings')) : tr('没有匹配结果', 'No matches')));
@@ -404,7 +409,7 @@ function renderRows() {
 }
 
 const filename = path => path.replace(/\/$/u, '').split('/').at(-1);
-function pathLine(path, rule) {
+function pathLine(path, rule, hint) {
   const row = el('div', undefined, 'path');
   const isFolder = path.endsWith('/');
   const body = el('div');
@@ -415,17 +420,12 @@ function pathLine(path, rule) {
   if (rule) code.append(el('mark', displayPath(name) + (isFolder ? '/' : '')));
   else code.append(document.createTextNode(displayPath(name) + (isFolder ? '/' : '')));
   body.append(code);
-  if (rule?.startsWith('NORM')) {
-    const points = [...path];
-    const values = points.filter((ch, n) => ch.codePointAt(0) > 127 || /\p{M}/u.test(points[n + 1] ?? ''))
-      .slice(0, 32).map(ch => 'U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
-    body.append(el('code', values.join(' + '), 'unicode'));
-  }
+  if (hint) body.append(el('code', hint, 'unicode'));
   row.append(icon(isFolder ? 'folder' : 'file'), body);
   return row;
 }
 
-function renameControls(group, rule) {
+function renameControls(group, rule, hints = []) {
   const form = el('div', undefined, 'try');
   form.append(el('h3', tr('试改名称', 'Preview a rename')));
   let target = group[0];
@@ -439,7 +439,8 @@ function renameControls(group, rule) {
     const choose = el('select', undefined, 'field');
     choose.id = 'target';
     for (const [i, path] of group.slice(0, 100).entries()) {
-      choose.add(new Option((i + 1) + '. ' + displayPath(path), String(i)));
+      const label = (i + 1) + '. ' + (hints[i] ? hints[i] + ' · ' : '') + displayPath(path);
+      choose.add(new Option(label, String(i)));
     }
     const selectLabel = el('label', tr('选择要改的路径', 'Path to rename'));
     selectLabel.htmlFor = 'target';
@@ -480,7 +481,10 @@ function detail() {
     return;
   }
   if (typeof item === 'string') {
-    panel.append(el('h2', tr('路径详情', 'Path details')), pathLine(item),
+    const match = report.findings.find(f => f.rule.startsWith('NORM_') && f.paths.includes(item));
+    const other = match?.paths.find(path => path !== item);
+    const hint = other && unicodeHints([item, other])[0];
+    panel.append(el('h2', tr('路径详情', 'Path details')), pathLine(item, undefined, hint),
       el('p', item.replace(/\/$/u, '').length + tr(' 个 UTF-16 单元', ' UTF-16 units')));
     if (!report.findings.some(f => (f.rule === 'RELATIVE' || f.rule === 'DUPLICATE') && f.paths.includes(item))) {
       panel.append(renameControls([item]));
@@ -493,7 +497,9 @@ function detail() {
     el('span', platformNames(item)), el('code', item.rule));
   panel.append(top, el('h2', title), el('p', why));
   const list = el('div', undefined, 'pathlist');
-  for (const path of item.paths.slice(0, 100)) list.append(pathLine(path, item.rule));
+  const shown = item.paths.slice(0, 100);
+  const hints = item.rule.startsWith('NORM_') ? unicodeHints(shown) : [];
+  for (const [i, path] of shown.entries()) list.append(pathLine(path, item.rule, hints[i]));
   panel.append(list);
   if (item.paths.length > 100) panel.append(el('p', tr('显示前 100 条，其余请导出报告查看。', 'First 100 shown. Export to view all.')));
   if (measurement(item, lang)) panel.append(el('p', measurement(item, lang)));
@@ -504,7 +510,7 @@ function detail() {
     for (let n = 0; n < path.length - 1; n++) if (path[n] === '/') choices.push(path.slice(0, n + 1));
     choices.sort((a, b) => filename(b).length - filename(a).length);
     panel.append(renameControls(choices, item.rule));
-  } else if (item.rule !== 'RELATIVE' && item.rule !== 'DUPLICATE') panel.append(renameControls(item.paths, item.rule));
+  } else if (item.rule !== 'RELATIVE' && item.rule !== 'DUPLICATE') panel.append(renameControls(shown, item.rule, hints));
 }
 
 $('help').onclick = help;
@@ -564,4 +570,5 @@ $('drop').ondrop = e => {
   chooseFile(e.dataTransfer.files[0]);
 };
 translate();
-if (location.hash === '#zh-demo' || location.hash === '#en-demo') tryComparison();
+if (route?.key === 'demo') tryComparison();
+else if (route?.key) load({ kind: 'sample', text: lessons[route.key] });

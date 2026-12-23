@@ -145,6 +145,12 @@ test('reports expose control characters and preserve exact machine-readable path
   assert.match(out, /file=p%2C%3A%25\?/u);
   assert.equal(renderReport(report, { format: 'github' }).split('\n').filter(line => line.startsWith('::')).length, 1);
 });
+test('English summaries count single entries, findings and warnings correctly', () => {
+  assert.ok(markdown(audit(['AUX'])).includes('1 entry, 1 error, 0 warnings'));
+  assert.ok(markdown(audit(['A/x', 'a/y'])).includes('2 entries, 0 errors, 1 warning'));
+  const one = audit(['CON']);
+  assert.ok(markdown(compare(one, one)).includes('Skipped 1 existing finding\n'));
+});
 test('exit thresholds distinguish warnings and errors', () => {
   const warn = audit(['a/B', 'A/c']);
   assert.equal(exitStatus(warn), 0);

@@ -8,6 +8,12 @@ Find file names that can break a Windows checkout, merge on macOS or exceed a co
 
 [Release notes](CHANGELOG.md) · [Rules and limits](docs/rules.md) · [Two historical fixes](docs/cases.md) · [Report a mismatch](https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md)
 
+## Try two paths
+
+Open the [reserved folder example](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-device). Preview a rename from `assets/aux/` to `auxiliary`. **View proposal** shows that the change affects both entries. Choose **Undo** to restore the example.
+
+In the [Unicode example](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-unicode), both names look like `Café.svg`. Search **Paths** for `Café` to see both spellings. Return to **Findings** and use the code points in the rename picker to distinguish `U+00E9` from `U+0065 + U+0301`. Try changing one name to `Cafe-alt.svg`. These links identify built-in examples and never include your file names.
+
 ## Catch a regression
 
 A pull request adds `docs/Guide.md`. An unchanged file is already named `docs/guide.md`. A check limited to the diff sees one path. TreeFerry checks the whole tree and compares the findings with the base revision.

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>TreeFerry · 检查 Git 和 ZIP 的跨平台文件名冲突</title>
+  <meta name="description" content="在浏览器里找出可能导致 Windows 或 macOS 解压失败、文件重名的路径。比较两版 ZIP，试改文件名并导出报告，不上传原件。">
+  <meta name="theme-color" content="#f8f9f2">
+  <link rel="canonical" href="https://cjy-cwj.github.io/treeferry/zh/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://cjy-cwj.github.io/treeferry/zh/">
+  <link rel="alternate" hreflang="en" href="https://cjy-cwj.github.io/treeferry/">
+  <link rel="alternate" hreflang="x-default" href="https://cjy-cwj.github.io/treeferry/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="TreeFerry · 检查 Git 和 ZIP 的跨平台文件名冲突">
+  <meta property="og:description" content="在浏览器里找出可能导致 Windows 或 macOS 解压失败、文件重名的路径。比较两版 ZIP，试改文件名并导出报告，不上传原件。">
+  <meta property="og:url" content="https://cjy-cwj.github.io/treeferry/zh/">
+  <meta property="og:image" content="https://cjy-cwj.github.io/treeferry/preview-zh.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="TreeFerry 检测到 docs/Guide.md 和 docs/guide.md 在不区分大小写的磁盘上会重名。">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../mark.svg">
+  <link rel="stylesheet" href="../landing.css">
+  <script defer src="../landing.js"></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <a class="brand" href="./"><img src="../mark.svg" width="39" height="39" alt="">TreeFerry</a>
+    <nav>
+      <a lang="en" href="../">English</a>
+      <a class="docs" href="https://github.com/cjy-cwj/treeferry/blob/main/README.zh-CN.md">使用说明</a>
+      <a class="source" href="https://github.com/cjy-cwj/treeferry">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div></header>
+  <main>
+    <section class="hero wrap">
+      <div class="copy">
+        <div class="eyebrow"><i></i>Git 与 ZIP 文件名检查</div>
+        <h1>两份文件，<br><em>解压只剩一份？</em></h1>
+        <p>文件名只差一个大写字母，换台电脑就可能重名。解压 ZIP 或检出 Git 仓库之前，先找出冲突，再试试怎么改名。</p>
+        <div class="ctas">
+          <a class="action" href="../TreeFerry.html#zh">检查自己的文件 <span aria-hidden="true">→</span></a>
+          <a class="download" href="../TreeFerry.html" download="TreeFerry.html">下载离线版 <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="local">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
+          在浏览器本机处理，不上传、不改动原文件。
+        </div>
+      </div>
+      <article class="stage" aria-label="试改名称">
+        <div class="folderTab" aria-hidden="true"><span class="ear"></span><span></span></div>
+        <div class="panel">
+          <div class="tabs" role="group" aria-label="试改名称">
+            <button data-case="case" type="button" aria-pressed="true">大小写</button>
+            <button data-case="device" type="button" aria-pressed="false">保留名</button>
+            <button data-case="unicode" type="button" aria-pressed="false">Unicode</button>
+          </div>
+          <div class="sample" aria-live="polite" aria-atomic="true">
+            <div id="paths"><code>docs/<mark>g</mark>uide.md</code><code>docs/<mark>G</mark>uide.md</code></div>
+            <div class="finding"><strong id="result">文件名冲突</strong><span id="target">Windows · macOS</span></div>
+            <p id="diagnosis">在不区分大小写的磁盘上，这两个文件会指向同一个位置。</p>
+          </div>
+          <div class="preview">
+            <button type="button" id="preview" disabled>试改名称</button>
+            <button type="button" id="share" disabled>复制示例链接</button>
+          </div>
+          <div id="shareStatus" role="status" hidden></div>
+          <noscript>互动示例与检查工具需要浏览器启用 JavaScript。</noscript>
+        </div>
+      </article>
+    </section>
+    <section class="band">
+      <div class="wrap duo">
+        <div>
+          <div class="eyebrow"><i></i>两版 ZIP 对比</div>
+          <h2>这次发版，多了什么问题？</h2>
+          <p>旧版里的 aux 目录原本就有问题。这次新增的 Guide.md 却和没改过的 guide.md 重名。把两版完整清单放在一起，就能单独找出这次新增的冲突。</p>
+          <a href="../TreeFerry.html#zh-demo" class="inlineLink">用两份示例清单试一遍 <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="changes">
+          <div class="chHead"><code>bundle-1.0/</code><span aria-hidden="true">→</span><code>bundle-1.1/</code></div>
+          <div class="delta"><code>assets/aux/icon.svg</code><span>已有问题</span></div>
+          <div class="delta"><code>docs/guide.md</code><span>未改动</span></div>
+          <div class="delta new"><code>+ docs/Guide.md</code><span>新增文件</span></div>
+          <div class="delta total"><span>1 组新增冲突</span><small>已略过 1 项原有问题</small></div>
+        </div>
+      </div>
+    </section>
+    <section class="wrap bottom">
+      <div>
+        <h2>在自己的仓库里用</h2>
+        <p>在 TreeFerry 源码目录中运行这条示例命令。需要 Node.js 22 或更高版本，无需安装第三方依赖。</p>
+        <div class="terminal"><code id="command">node bin/treeferry.mjs --list examples/after.txt --base-list examples/before.txt --align-roots --fail-on never --lang zh</code><button id="copy" type="button">复制</button></div>
+        <a href="https://github.com/cjy-cwj/treeferry/blob/main/examples/pull-request.yml" class="inlineLink">给拉取请求加上自动检查 ↗</a>
+      </div>
+      <div>
+        <h2>复现两个真实案例</h2>
+        <p>xNVMe 项目用了 Windows 保留名作为目录名，aprender 的两份文档只差大小写。可以对照上游修复前后的文件清单，看看问题是怎么解决的。</p>
+        <a class="inlineLink" href="https://github.com/cjy-cwj/treeferry/blob/main/docs/cases.md">查看版本与复现方法 ↗</a>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap foot">
+    <div>TreeFerry v0.2.0 · MIT</div><a href="https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md">反馈误报或漏报 ↗</a>
+    <p>仅检查路径名称。磁盘和解压软件的行为会有差异，结果无法判断压缩包能否安全解压。提交反馈前，请替换路径中的私人信息。</p>
+  </div></footer>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>TreeFerry · Check file names in ZIP archives and Git trees</title>
+  <meta name="description" content="Find paths that collide on Windows or macOS. Compare two ZIPs, preview renames and export a report in your browser without uploading the archives.">
+  <meta name="theme-color" content="#f8f9f2">
+  <link rel="canonical" href="https://cjy-cwj.github.io/treeferry/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://cjy-cwj.github.io/treeferry/zh/">
+  <link rel="alternate" hreflang="en" href="https://cjy-cwj.github.io/treeferry/">
+  <link rel="alternate" hreflang="x-default" href="https://cjy-cwj.github.io/treeferry/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="TreeFerry · Check file names in ZIP archives and Git trees">
+  <meta property="og:description" content="Find paths that collide on Windows or macOS. Compare two ZIPs, preview renames and export a report in your browser without uploading the archives.">
+  <meta property="og:url" content="https://cjy-cwj.github.io/treeferry/">
+  <meta property="og:image" content="https://cjy-cwj.github.io/treeferry/preview-en.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="TreeFerry spots docs/Guide.md and docs/guide.md landing at the same path.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="./mark.svg">
+  <link rel="stylesheet" href="./landing.css">
+  <script defer src="./landing.js"></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <a class="brand" href="./"><img src="./mark.svg" width="39" height="39" alt="">TreeFerry</a>
+    <nav>
+      <a lang="zh-CN" href="./zh/">简体中文</a>
+      <a class="docs" href="https://github.com/cjy-cwj/treeferry#readme">Guide</a>
+      <a class="source" href="https://github.com/cjy-cwj/treeferry">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div></header>
+  <main>
+    <section class="hero wrap">
+      <div class="copy">
+        <div class="eyebrow"><i></i>Git and ZIP path checker</div>
+        <h1>Two files.<br><em>One name?</em></h1>
+        <p>A single capital letter can make two files collide. Check a ZIP before extraction or a Git tree before checkout, then preview a better name.</p>
+        <div class="ctas">
+          <a class="action" href="./TreeFerry.html#en">Open checker <span aria-hidden="true">→</span></a>
+          <a class="download" href="./TreeFerry.html" download="TreeFerry.html">Download offline <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="local">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
+          Runs in your browser. No file uploads or edits.
+        </div>
+      </div>
+      <article class="stage" aria-label="Try a rename">
+        <div class="folderTab" aria-hidden="true"><span class="ear"></span><span></span></div>
+        <div class="panel">
+          <div class="tabs" role="group" aria-label="Try a rename">
+            <button data-case="case" type="button" aria-pressed="true">Letter case</button>
+            <button data-case="device" type="button" aria-pressed="false">Reserved names</button>
+            <button data-case="unicode" type="button" aria-pressed="false">Unicode</button>
+          </div>
+          <div class="sample" aria-live="polite" aria-atomic="true">
+            <div id="paths"><code>docs/<mark>g</mark>uide.md</code><code>docs/<mark>G</mark>uide.md</code></div>
+            <div class="finding"><strong id="result">Case collision</strong><span id="target">Windows · macOS</span></div>
+            <p id="diagnosis">Both names point to one location on a case-insensitive drive.</p>
+          </div>
+          <div class="preview">
+            <button type="button" id="preview" disabled>Try a rename</button>
+            <button type="button" id="share" disabled>Copy example link</button>
+          </div>
+          <div id="shareStatus" role="status" hidden></div>
+          <noscript>Enable JavaScript for the interactive examples and file checker.</noscript>
+        </div>
+      </article>
+    </section>
+    <section class="band">
+      <div class="wrap duo">
+        <div>
+          <div class="eyebrow"><i></i>Compare two releases</div>
+          <h2>What broke in the new ZIP?</h2>
+          <p>An old issue in assets/aux/ is still there. The new Guide.md collides with an unchanged file. Check both complete lists to spot the new problem.</p>
+          <a href="./TreeFerry.html#en-demo" class="inlineLink">Compare the sample lists <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="changes">
+          <div class="chHead"><code>bundle-1.0/</code><span aria-hidden="true">→</span><code>bundle-1.1/</code></div>
+          <div class="delta"><code>assets/aux/icon.svg</code><span>Existing issue</span></div>
+          <div class="delta"><code>docs/guide.md</code><span>Unchanged</span></div>
+          <div class="delta new"><code>+ docs/Guide.md</code><span>New file</span></div>
+          <div class="delta total"><span>1 new conflict</span><small>1 existing issue omitted</small></div>
+        </div>
+      </div>
+    </section>
+    <section class="wrap bottom">
+      <div>
+        <h2>Run it in a repository</h2>
+        <p>From the TreeFerry source directory, try this example with Node.js 22 or later. No package install needed.</p>
+        <div class="terminal"><code id="command">node bin/treeferry.mjs --list examples/after.txt --base-list examples/before.txt --align-roots --fail-on never</code><button id="copy" type="button">Copy</button></div>
+        <a href="https://github.com/cjy-cwj/treeferry/blob/main/examples/pull-request.yml" class="inlineLink">Add a pull request check ↗</a>
+      </div>
+      <div>
+        <h2>Replay two real fixes</h2>
+        <p>A reserved folder name in xNVMe and two versions of a document in aprender. Compare the file names before and after each upstream fix.</p>
+        <a class="inlineLink" href="https://github.com/cjy-cwj/treeferry/blob/main/docs/cases.md">See the revisions and results ↗</a>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap foot">
+    <div>TreeFerry v0.2.0 · MIT</div><a href="https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md">Report a mismatch ↗</a>
+    <p>Checks names only. File systems vary. A clean report cannot establish archive safety. Remove private paths before reporting a problem.</p>
+  </div></footer>
+</body>
+</html>

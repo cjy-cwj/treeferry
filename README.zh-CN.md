@@ -1,14 +1,24 @@
 # TreeFerry 跨平台文件名检查
 
-[English](README.md) · [直接下载离线版](https://github.com/cjy-cwj/treeferry/releases/download/v0.1.0/TreeFerry.html) · [版本说明](https://github.com/cjy-cwj/treeferry/releases/tag/v0.1.0) · [规则与限制](docs/rules.md) · [真实案例](docs/cases.md)
+[**在线试用**](https://cjy-cwj.github.io/treeferry/zh/) · [直接体验版本对比](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-demo) · [下载离线版](https://github.com/cjy-cwj/treeferry/releases/latest/download/TreeFerry.html) · [English](README.md)
 
-在发布源码前，找出会让 Windows 无法创建文件、让 macOS 合并路径，或让 Linux 文件名超过常见长度限制的问题。支持 Git 仓库、ZIP、文件夹和路径清单。
+在发布源码前，找出可能让 Windows 无法创建文件、让 macOS 合并路径，或让 Linux 文件名超过常见长度限制的问题。可以直接对比两份 ZIP，不用解压。浏览器在本机处理文件，试改只影响清单副本。
+
+[![在线试改 Guide.md 和 guide.md，看看两份文件如何避免重名](site/preview-zh.png)](https://cjy-cwj.github.io/treeferry/zh/)
+
+[版本说明](CHANGELOG.md) · [规则与限制](docs/rules.md) · [复现真实案例](docs/cases.md) · [反馈误报或漏报](https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md)
+
+## 只看这次新增的问题
 
 例如，仓库里原来有 `docs/guide.md`，这次提交增加了 `docs/Guide.md`。只看改动文件会漏掉这一对冲突。TreeFerry 先检查完整目录树，再对比旧版本，能单独报出这次新增的问题。
 
-## 不用安装，先试一遍
+打开[两版清单对比](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-demo)，把 `Guide.md` 试改为 `Guide-2.md`，新增错误就从 1 变为 0。点 **退出对比**，可以看到原本就存在的 `assets/aux/` 保留名问题。
 
-1. [下载 TreeFerry.html](https://github.com/cjy-cwj/treeferry/releases/download/v0.1.0/TreeFerry.html)，双击后用新版浏览器打开。已有源码压缩包时，先解压，再打开其中的 [TreeFerry.html](TreeFerry.html)。
+检查自己的文件时，先选 **新版 ZIP**，再点 **对比旧版**，选择旧 ZIP 或路径清单。默认按完整路径比较。若两个包分别套着 `bundle-1.0/`、`bundle-1.1/` 这样的版本目录，并且代表同一个项目，可勾选 **对齐顶层目录**。原有问题会单独计数，试改和导出都保留新版本的完整路径。
+
+## 离线使用
+
+1. [下载 TreeFerry.html](https://github.com/cjy-cwj/treeferry/releases/latest/download/TreeFerry.html)，双击后用新版浏览器打开。已有源码压缩包时，先解压，再打开其中的 [TreeFerry.html](TreeFerry.html)。
 2. 点 **试用示例**。10 条路径里有 4 项错误和 1 项提醒。点选左侧的问题，右侧会展示涉及的路径和原因。
 3. 选中 `python/xnvme-core/aux/`，用 `auxiliary` 试改。该目录下的路径会跟着更新，错误数从 4 降到 3。
 4. 点 **导出报告**，保存 Markdown 或 JSON。报告包括试改步骤和剩余问题。实际改名时还需要更新引用并重新测试。
@@ -22,12 +32,14 @@
 ```sh
 node bin/treeferry.mjs --list examples/windows-and-macos.txt --lang zh --fail-on never
 node bin/treeferry.mjs --list examples/fixed.txt --lang zh
+node bin/treeferry.mjs --list examples/after.txt --base-list examples/before.txt --align-roots --lang zh --fail-on never
+node bin/treeferry.mjs --zip current.zip --base-zip previous.zip --align-roots --lang zh
 node bin/treeferry.mjs --zip release.zip --lang zh --format markdown
 node bin/treeferry.mjs --repo ../my-project --staged --lang zh
 node bin/treeferry.mjs --repo ../my-project --ref HEAD --base origin/main --lang zh
 ```
 
-最后三行需要换成自己的文件或仓库位置。即使当前系统不能检出仓库，也可以先用 `git clone --no-checkout` 下载对象，再用 `--ref HEAD` 读取文件名。查看完整报告时省略 `--base`。
+前三行使用自带示例，其余命令需要换成自己的文件或仓库位置。即使当前系统不能检出仓库，也可以先用 `git clone --no-checkout` 下载对象，再用 `--ref HEAD` 读取文件名。查看完整报告时省略旧版和对齐选项。
 
 | 常用操作 | 选项 |
 | --- | --- |
@@ -36,6 +48,8 @@ node bin/treeferry.mjs --repo ../my-project --ref HEAD --base origin/main --lang
 | 仅显示与基准版本相比的新增问题 | `--base REV` |
 | 读取文本清单，支持换行或 NUL 分隔 | `--list FILE`，标准输入用 `--list -` |
 | 检查 ZIP 目录和尾部信息，不解压 | `--zip FILE` |
+| 和旧版 ZIP 或清单比较 | `--base-zip FILE` 或 `--base-list FILE`，配合 `--zip` 或 `--list`，标准输入只能用一次 |
+| 对齐两个不同名称的版本目录 | `--align-roots`，需要每份输入都有唯一的外层目录，同名或无需对齐时省略 |
 | 老版本中文 ZIP 文件名乱码 | 尝试 `--encoding gb18030`，也可选 `auto`、`utf8` 或 `cp437` |
 | 为解压位置预留长度，包含最后的分隔符 | `--prefix 32`，按 UTF-16 单元计，可设为 0 到 259 |
 | 选择输出格式 | `--format text`、`json`、`markdown` 或 `github` |
@@ -59,6 +73,7 @@ node bin/treeferry.mjs --repo ../my-project --ref HEAD --base origin/main --lang
 node scripts/build.mjs
 node scripts/build.mjs --check
 node --test
+node scripts/site.mjs
 ```
 
 默认测试只用本地数据和临时 Git 仓库。单独运行 `node scripts/replay.mjs --online` 才会读取两个公开项目的固定版本路径。欢迎提交去除隐私信息后的最小复现清单，详见[贡献说明](CONTRIBUTING.md)。

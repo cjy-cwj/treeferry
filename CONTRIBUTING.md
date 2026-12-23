@@ -25,7 +25,8 @@ node bin/treeferry.mjs --staged --fail-on warning
 - `src/rules.mjs` contains the user-facing rule text in both languages.
 - `src/report.mjs` formats terminal, Markdown and GitHub output.
 - `web/` contains the source of the standalone page. Rebuild and commit `TreeFerry.html` when its inputs change.
-- `scripts/build.mjs` packs fixed lists of local modules. Keep imports single-line and named, and use named function or constant exports.
+- `scripts/build.mjs` and `scripts/site.mjs` share the small bundler in `scripts/pack.mjs`. Keep imports single-line and named, and use named function or constant exports.
+- `site/` contains both languages, interactive examples and link previews. Run `node scripts/site.mjs` after the offline build. Serve `dist/` using a local static server and test both `/` and `/zh/`. The site uses relative asset links. Publish only the allowlisted generated files on the `gh-pages` branch. Do not publish local reports, ZIPs or credentials.
 - `test/` contains in-memory paths, generated ZIPs and temporary repositories. Do not add actual files named `AUX` or files that collide on macOS or Windows.
 
 A useful first contribution is a regression test for a confirmed false positive. For a new rule, include a failing and a passing example, a primary source for the platform behavior, English and Chinese text, and an explanation of whether the rule should fail CI. Preserve the input limits and deterministic JSON format.

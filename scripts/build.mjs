@@ -1,26 +1,13 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { VERSION } from '../src/rules.mjs';
-
-const root = new URL('../', import.meta.url);
-const read = async file => (await readFile(new URL(file, root), 'utf8')).replaceAll('\r\n', '\n');
-
-// The offline page embeds two fixed module lists in separate scopes. Fail if a
-// new module uses syntax the small, deliberately limited bundler cannot handle.
-async function pack(files) {
-  const modules = [];
-  for (const file of files) {
-    const body = (await read(file)).replace(/^import \{ [^\n]+ \} from '[^']+';\n/gmu, '')
-      .replace(/^export (?=(?:async )?(?:function|const) )/gmu, '');
-    if (/^(?:import|export)\b|<\/script/imu.test(body)) throw new Error('Unsupported syntax in ' + file);
-    modules.push('// ' + file + '\n' + body.trim() + '\n');
-  }
-  return modules.join('\n');
-}
+import { root, read, pack } from './pack.mjs';
 const parts = {
   VERSION,
   STYLE: await read('web/style.css'),
   WORKER: await pack(['src/rules.mjs', 'src/audit.mjs', 'src/zip.mjs', 'web/worker.mjs']),
   SAMPLE: JSON.stringify(await read('examples/windows-and-macos.txt')).replaceAll('<', '\\u003c'),
+  BEFORE: JSON.stringify(await read('examples/before.txt')).replaceAll('<', '\\u003c'),
+  AFTER: JSON.stringify(await read('examples/after.txt')).replaceAll('<', '\\u003c'),
   APP: await pack(['src/rules.mjs', 'src/audit.mjs', 'src/report.mjs', 'web/app.mjs'])
 };
 const html = (await read('web/page.html')).replace(/@@([A-Z]+)@@/gu, (_, part) => {

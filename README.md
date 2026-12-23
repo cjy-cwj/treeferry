@@ -1,8 +1,14 @@
 # TreeFerry
 
-[简体中文](README.zh-CN.md) · [Download TreeFerry.html](https://github.com/cjy-cwj/treeferry/releases/download/v0.1.0/TreeFerry.html) · [Release notes](https://github.com/cjy-cwj/treeferry/releases/tag/v0.1.0) · [Rules](docs/rules.md) · [Reproduce two fixes](docs/cases.md)
+[**Try it in your browser**](https://cjy-cwj.github.io/treeferry/) · [Compare two releases](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-demo) · [Download offline](https://github.com/cjy-cwj/treeferry/releases/latest/download/TreeFerry.html) · [简体中文](README.zh-CN.md)
 
-Catch file names that can break a Windows checkout, merge on macOS or exceed a common Linux name limit. Check **a Git tree before checkout** or **the names in a ZIP before extraction**. Rehearse renames on a copy of the path list.
+Find file names that can break a Windows checkout, merge on macOS or exceed a common Linux name limit. Compare two ZIPs before extracting either one. Preview renames in your browser without uploading your files.
+
+[![Try TreeFerry. Guide.md and guide.md can collide on a case-insensitive volume.](site/preview-en.png)](https://cjy-cwj.github.io/treeferry/)
+
+[Release notes](CHANGELOG.md) · [Rules and limits](docs/rules.md) · [Two historical fixes](docs/cases.md) · [Report a mismatch](https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md)
+
+## Catch a regression
 
 A pull request adds `docs/Guide.md`. An unchanged file is already named `docs/guide.md`. A check limited to the diff sees one path. TreeFerry checks the whole tree and compares the findings with the base revision.
 
@@ -13,10 +19,14 @@ A pull request adds `docs/Guide.md`. An unchanged file is already named `docs/gu
   → Give each file a distinct name, then update imports and links.
 ```
 
+Open the [interactive comparison](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-demo). Select **Preview** to try `Guide-2.md`. The new collision disappears. Choose **End comparison** and the earlier issue in `assets/aux/` is still visible.
+
+For your own archives, open the **new ZIP first**, click **Compare**, then choose the earlier ZIP or path list. If the only difference at the top level is a version folder such as `bundle-1.0/` versus `bundle-1.1/`, select **Match enclosing folders**. Use this only for equivalent project roots. Previews and exports keep the current names.
+
 ## Try it offline
 
-1. [Download the offline checker](https://github.com/cjy-cwj/treeferry/releases/download/v0.1.0/TreeFerry.html), or open [TreeFerry.html](TreeFerry.html) in an extracted source ZIP.
-2. Open the file in a current browser, choose **English**, then **Try example**. The initial list contains ten paths, four errors and one warning.
+1. [Download the offline checker](https://github.com/cjy-cwj/treeferry/releases/latest/download/TreeFerry.html), or open [TreeFerry.html](TreeFerry.html) in an extracted source ZIP.
+2. Open the file in a current browser, switch to English if needed, then choose **Try example**. The initial list contains ten paths, four errors and one warning.
 3. Choose a finding and **Preview** a different name. A folder preview includes its descendants. Undo a step or export the remaining findings and proposed names as Markdown or JSON.
 
 No account, install or server is needed for the page. It also accepts a folder, a ZIP, a UTF-8 path list or pasted paths. Prefer the original archive or Git index when a checkout may already have lost a file. The browser sees only names that survived extraction.
@@ -28,7 +38,9 @@ Use Node.js 22 or later. Git is only required for Git inputs and the Git integra
 ```sh
 node bin/treeferry.mjs --list examples/windows-and-macos.txt --fail-on never
 node bin/treeferry.mjs --list examples/fixed.txt
+node bin/treeferry.mjs --list examples/after.txt --base-list examples/before.txt --align-roots --fail-on never
 node bin/treeferry.mjs --zip /path/to/release.zip --format markdown
+node bin/treeferry.mjs --zip current.zip --base-zip previous.zip --align-roots
 node bin/treeferry.mjs --repo /path/to/project --staged
 node bin/treeferry.mjs --repo /path/to/project --ref HEAD --base origin/main
 ```
@@ -42,6 +54,8 @@ To inspect a repository that cannot be checked out locally, use `git clone --no-
 | `--base REV` | Ignore findings already present in the base tree. An enlarged collision group still counts. |
 | `--list FILE` | Accept a UTF-8 list separated by LF, CRLF or NUL. Use `-` for standard input. |
 | `--zip FILE` | Inspect the ZIP directory and footer. No extraction. |
+| `--base-zip FILE` or `--base-list FILE` | With a ZIP or list, report only problems introduced since this earlier input. Read stdin on at most one side. |
+| `--align-roots` | Match descendants of two different enclosing folders. Omit when paths are already comparable. |
 | `--encoding auto` | For unflagged ZIP names, try UTF-8 then CP437. Choose `gb18030`, `utf8` or `cp437` explicitly when needed. |
 | `--prefix 32` | Reserve 32 UTF-16 units for the target root including the final separator. Range 0–259. |
 | `--format text` | Also `json`, `markdown` or `github`. Use `--lang zh` for Chinese explanations. |
@@ -77,8 +91,9 @@ TreeFerry uses practical comparison rules. Volume settings, application behavior
 node scripts/build.mjs
 node scripts/build.mjs --check
 node --test
+node scripts/site.mjs
 ```
 
-The normal suite uses local fixtures and temporary Git repositories. Only the optional `node scripts/replay.mjs --online` example requests public path metadata. See [contributing](CONTRIBUTING.md) for a small first change.
+The site build writes a static copy to `dist/`. The normal suite uses local fixtures and temporary Git repositories. Only the optional `node scripts/replay.mjs --online` example requests public path metadata. See [contributing](CONTRIBUTING.md) for a small first change.
 
 [MIT License](LICENSE)

@@ -33,6 +33,14 @@ These are approximations. APFS and NTFS can use different tables and versions. C
 
 For `--base`, compare full reports at the same root allowance. A finding is ignored if its rule and target platforms match a previous group containing every current path. An additional copy of a duplicate triggers a new finding. A renamed problem can count as new. When a legacy issue disappears or a group shrinks, it does not contribute to the failure threshold.
 
+## Comparing two archives or lists
+
+Use `--base-zip` or `--base-list` with a current `--zip` or `--list`. The same grouping logic applies to Git and to file pairs. The two snapshots can use different input types. The selected ZIP encoding and root allowance apply to both. Only one list can come from standard input.
+
+Paths match exactly unless you ask to align two enclosing folders. `--align-roots` requires each input to have one distinct top-level folder with at least one descendant, no loose files and no malformed relative paths. It matches `v1/docs/guide.md` against `v2/docs/guide.md` without rewriting either audit. The directory names themselves and actual path lengths are still checked. Alignment is useful for archives of the same project. Applying it to unrelated folders can hide findings that look alike.
+
+The browser enables this option for its paired built-in example. For your own files, select **Compare** after opening the new version. Matching starts in exact mode. Switch on **Match enclosing folders** when offered. A failed file read leaves the prior comparison intact. **End comparison** restores the full report and retains proposed renames. A new input or closing the page discards both lists.
+
 ## Input details
 
 - **Git** reads NUL-separated output from [git ls-tree](https://git-scm.com/docs/git-ls-tree) or [git ls-files](https://git-scm.com/docs/git-ls-files). An unmerged index or a non-UTF-8 name fails explicitly. No submodule recursion or working-tree traversal is performed. Use a local repository you trust.
@@ -51,7 +59,7 @@ The default release processes up to 100,000 input entries, 4,096 UTF-16 units pe
 ```json
 {
   "tool": "TreeFerry",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "schema": 1,
   "prefix": 32,
   "summary": {
@@ -70,6 +78,7 @@ The default release processes up to 100,000 input entries, 4,096 UTF-16 units pe
 
 - `entries` counts input records, including duplicates. `files` and `directories` count unique valid nodes, including inferred parents. `longest` excludes any final directory slash. `prefixBudget` equals 259 minus that maximum and may be negative.
 - `errors` and `warnings` count emitted findings. In comparison mode these counts exclude existing findings. `comparison` gives `ignored`, `baseEntries`, `priorErrors` and `priorWarnings`.
+- `comparison.alignedRoots` records the optional `before` and `after` folders with a trailing slash. `comparison.baseZip` gives encoding and link notes for an earlier ZIP. Both fields are optional in schema 1.
 - A finding may have `copies`, `units`, `bytes` or `characters`. JSON preserves the original strings. Display and Markdown output make control characters and trailing spaces visible.
 - Optional `zip` includes `legacyEncodings` and `links`. Optional `plan` lists ordered `from`, `to` and `affected` fields. When a plan exists, the reported findings describe its simulated result. Exports contain path names, so check for private information before posting.
 

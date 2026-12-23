@@ -1,0 +1,53 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { VERSION } from '../src/rules.mjs';
+import { pack, read, root } from './pack.mjs';
+
+const base = 'https://cjy-cwj.github.io/treeferry/';
+const repo = 'https://github.com/cjy-cwj/treeferry';
+const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+// Use an allowlist: never copy the working directory, reports or local archives.
+export async function siteFiles() {
+  const template = await read('site/index.html');
+  const translations = JSON.parse(await read('site/content.json'));
+  const js = await pack(['src/rules.mjs', 'src/audit.mjs', 'site/demos.mjs', 'site/landing.mjs']);
+  const files = new Map([
+    ['.nojekyll', ''],
+    ['TreeFerry.html', await read('TreeFerry.html')],
+    ['LICENSE', await read('LICENSE')],
+    ['landing.css', await read('site/landing.css')],
+    ['landing.js', "(() => {\n'use strict';\n" + js + '})();\n'],
+    ['mark.svg', await read('site/mark.svg')],
+    ['sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+      '<url><loc>' + base + '</loc></url><url><loc>' + base + 'zh/</loc></url></urlset>\n']
+  ]);
+  for (const lang of ['en', 'zh']) {
+    const zh = lang === 'zh';
+    const page = zh ? 'zh/' : '';
+    const values = {
+      ...translations[lang], repo, base, lang, version: VERSION,
+      locale: zh ? 'zh-CN' : 'en', dir: zh ? '../' : './', canonical: base + page,
+      otherLang: zh ? 'en' : 'zh-CN', otherUrl: zh ? '../' : './zh/', otherLabel: zh ? 'English' : '简体中文',
+      feedback: repo + '/issues/new?template=path-report.md',
+      cases: repo + '/blob/main/docs/cases.md', workflow: repo + '/blob/main/examples/pull-request.yml',
+      readme: repo + (zh ? '/blob/main/README.zh-CN.md' : '#readme')
+    };
+    const html = template.replace(/\{\{(\w+)\}\}/gu, (_, key) => {
+      if (!Object.hasOwn(values, key)) throw new Error('Missing site string ' + lang + ' / ' + key);
+      return escape(values[key]);
+    });
+    files.set(page + 'index.html', html);
+    const image = 'preview-' + lang + '.png';
+    files.set(image, await readFile(new URL('site/' + image, root)));
+  }
+  return files;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const files = await siteFiles();
+  const out = new URL('dist/', root);
+  await mkdir(new URL('zh/', out), { recursive: true });
+  for (const [name, content] of files) await writeFile(new URL(name, out), content);
+  console.log('Wrote ' + files.size + ' public files to dist/.');
+}

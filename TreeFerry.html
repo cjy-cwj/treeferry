@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Check Git and ZIP file names locally. Compare two releases and preview renames without extracting archives. 本机检查与对比两版 ZIP 文件名。">
   <title>TreeFerry · 跨平台文件名检查</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23075249' width='32' height='32' rx='8'/%3E%3Cpath d='M7 17 L16 6 V17 M19 10 L25 17 H19 M5 20 H27 L23 25 H9 Z' fill='%23ffda8b'/%3E%3C/svg%3E">
   <style>:root {
@@ -70,6 +72,19 @@ h3 {font-size:16px; line-height:1.5}
 footer {min-height:60px; font-size:12px; color:var(--sub); border-top:1px solid var(--line); gap:12px}
 footer span:first-child {font:12px var(--mono)}
 footer span span {color:#829991}
+footer nav {display:flex; gap:15px; flex-wrap:wrap}
+footer a {color:var(--green); text-underline-offset:3px}
+.compareStart,.compareRow {display:flex; align-items:center; justify-content:space-between; gap:8px 16px; flex-wrap:wrap}
+.compareStart {margin-top:22px; border-top:1px solid var(--line); padding-top:22px}
+.compareStart p {font-size:14px; color:var(--sub); margin-top:4px}
+#comparison {padding:10px 16px 13px; background:#ecf5f0; color:#204e43; border:1px solid #cee3d9; border-radius:12px; margin-bottom:14px; font-size:14px; overflow-wrap:anywhere}
+.compareRow>div {min-width:0; flex:1 1 240px}
+.compareRow strong {margin-right:14px}
+.compareRow button {color:var(--green); text-decoration:underline; text-underline-offset:3px}
+#comparison code {font-size:13px; unicode-bidi:isolate; white-space:pre-wrap}
+#comparison label {display:flex; align-items:center; gap:5px 9px; flex-wrap:wrap; width:fit-content; cursor:pointer; margin-top:4px}
+#comparison input {margin:0; accent-color:var(--accent); width:17px; height:17px}
+#comparison p {margin-top:6px}
 #workspace {margin:34px auto 42px}
 .source {gap:15px; flex-wrap:wrap}
 .sourceName {min-width:0; gap:16px; flex:1}
@@ -194,7 +209,17 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
   footer span:first-child {font-size:11px}
   #workspace {margin-top:21px}
   .sourceName {flex-basis:100%; gap:10px}
-  .source .tools {width:100%; justify-content:space-between}
+  .source .tools {width:100%; justify-content:space-between; flex-wrap:wrap; gap:6px}
+  .source .tools .small {font-size:13px; gap:5px; padding:9px 8px}
+  .source .tools .icon {width:16px; height:16px}
+  #comparison {padding:10px 12px; font-size:13px}
+  .compareRow strong {display:block; margin-bottom:3px}
+  .compareRow {gap:3px 5px}
+  .compareRow>div {flex-basis:175px}
+  #comparison label {border-top:1px solid #d1e2db; padding-top:9px; margin-top:9px}
+  .compareStart {margin-top:15px; padding-top:16px; gap:12px}
+  .compareStart p {font-size:13px}
+  footer nav {flex-basis:100%; margin-top:5px; font-size:13px}
   #summary {margin:17px 0}
   .metric {gap:5px; padding:0 12px; font-size:13px}
   .metric b {font-size:22px}
@@ -219,6 +244,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
   .topbar .quiet span {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
   .metric {padding-inline:7px; font-size:12px}
   .metric b {font-size:19px}
+  .source .tools .icon {display:none}
   #help {min-width:32px}
 }
 @media(prefers-reduced-motion:reduce) {
@@ -246,10 +272,11 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
   <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h11c4 0 6 3 6 6v2"/></symbol>
   <symbol id="i-sample" viewBox="0 0 24 24"><path d="M4 5v12a2 2 0 0 0 2 2h5M4 10h7"/><rect x="12" y="6" width="8" height="7" rx="1.5"/><rect x="12" y="16" width="8" height="6" rx="1.5"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><path d="M3 7h17m-4-4 4 4-4 4m5 6H4m4-4-4 4 4 4"/></symbol>
 </svg>
 <header>
   <div class="wrap topbar">
-    <div class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>TreeFerry <span>v0.1.0</span></div>
+    <div class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>TreeFerry <span>v0.2.0</span></div>
     <div class="tools">
       <span class="private"><svg class="icon"><use href="#i-lock"/></svg><span data-i="offline"></span></span>
       <button class="quiet" id="help"><svg class="icon"><use href="#i-help"/></svg><span data-i="help"></span></button>
@@ -306,6 +333,10 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
       <button class="quiet" id="initialSettings"><svg class="icon"><use href="#i-tune"/></svg><span data-i="settings"></span></button>
       <span id="settingSummary"></span>
     </div>
+    <div class="compareStart">
+      <div><h3 data-i="compareHead"></h3><p data-i="compareHelp"></p></div>
+      <button class="outline small" id="compareSample"><svg class="icon"><use href="#i-compare"/></svg><span data-i="compareSample"></span></button>
+    </div>
   </section>
   <section id="workspace" hidden>
     <div class="source">
@@ -314,11 +345,14 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
         <h1 id="fileTitle" tabindex="-1"></h1>
       </div>
       <div class="tools">
+        <button id="compare" class="small outline"><svg class="icon"><use href="#i-compare"/></svg><span data-i="compare"></span></button>
+        <input type="file" id="earlierPicker" accept=".zip,.txt,.lst,.paths,.list,.nul,.jar,.whl" hidden>
         <button id="resultSettings" class="small outline"><svg class="icon"><use href="#i-tune"/></svg><span data-i="settings"></span></button>
         <button id="download" class="small primary"><svg class="icon"><use href="#i-export"/></svg><span data-i="download"></span></button>
       </div>
     </div>
     <div id="summary"></div>
+    <div id="comparison" role="status" hidden></div>
     <div id="notices" role="status" hidden></div>
     <div class="plan" id="history" hidden>
       <button id="viewPlan" class="quiet"></button>
@@ -339,7 +373,15 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
     <div class="under"><span id="rootBudget"></span><span data-i="simulation"></span></div>
   </section>
 </main>
-<footer class="wrap"><span>TreeFerry <span aria-hidden="true">/</span> MIT</span><span data-i="footer"></span></footer>
+<footer class="wrap">
+  <span>TreeFerry <span aria-hidden="true">/</span> MIT</span>
+  <span data-i="footer"></span>
+  <nav>
+    <a href="https://github.com/cjy-cwj/treeferry" target="_blank" rel="noreferrer">GitHub</a>
+    <a href="https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md" target="_blank" rel="noreferrer" data-i="feedback"></a>
+    <a href="https://github.com/cjy-cwj/treeferry/releases/latest/download/TreeFerry.html" rel="noreferrer" data-i="getOffline" id="getOffline"></a>
+  </nav>
+</footer>
 <dialog id="modal" aria-labelledby="modalTitle">
   <div class="modal-head"><h2 id="modalTitle"></h2><button class="quiet close" id="close"><svg class="icon"><use href="#i-close"/></svg></button></div>
   <div id="modalBody"></div>
@@ -348,7 +390,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <script type="text/plain" id="worker-src">// src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -581,30 +623,57 @@ function countFindings(findings) {
   return { errors, warnings: findings.length - errors };
 }
 
+// Only an unambiguous enclosing directory may be aligned. Keep the original
+// paths in both audits so we never hide a newly invalid root or a length limit.
+function wrapper(paths) {
+  const path = paths[0];
+  if (!path) return null;
+  const slash = path.indexOf('/');
+  if (slash < 1) return null;
+  const root = path.slice(0, slash + 1);
+  let child = false;
+  for (const entry of paths) {
+    if (!entry.startsWith(root) || !isRelative(bare(entry)) || entry.endsWith('//')) return null;
+    if (entry !== root) child = true;
+  }
+  return child ? root : null;
+}
+
+function wrapperPair(current, previous) {
+  const after = wrapper(current);
+  const before = wrapper(previous);
+  return before && after && before !== after ? { before, after } : null;
+}
+
 // A collision that lost a member has improved. A new member in an old group
 // is still a regression. Check whole groups, never just the changed filenames.
-function remaining(current, prior) {
+function remaining(current, prior, roots) {
+  // Child keys start with '/', which cannot occur at the start of a valid
+  // wrapper. Do not prepend a potentially very long previous root to each key.
+  const key = (path, root) => root && path.length > root.length && path.startsWith(root)
+    ? path.slice(root.length - 1) : path;
   const index = new Map();
   for (const issue of prior) {
     const id = issue.rule + '\0' + issue.platforms.join(',');
     if (!index.has(id)) index.set(id, new Map());
-    for (const path of issue.paths) index.get(id).set(path, issue);
+    for (const path of issue.paths) index.get(id).set(key(path, roots?.before), issue);
   }
   return current.filter(item => {
     const table = index.get(item.rule + '\0' + item.platforms.join(','));
-    const old = table?.get(item.paths[0]);
-    return !old || (item.copies ?? 1) > (old.copies ?? 1) || !item.paths.every(path => table.get(path) === old);
+    const old = table?.get(key(item.paths[0], roots?.after));
+    return !old || (item.copies ?? 1) > (old.copies ?? 1) || !item.paths.every(path => table.get(key(path, roots?.after)) === old);
   });
 }
 
-function compare(report, base) {
+function compare(report, base, roots = null) {
   if (report.prefix !== base.prefix) throw new Error('Use the same prefix for both trees.');
-  const findings = remaining(report.findings, base.findings);
+  const findings = remaining(report.findings, base.findings, roots);
   return {
     ...report, findings,
     summary: { ...report.summary, ...countFindings(findings) },
     comparison: { ignored: report.findings.length - findings.length, baseEntries: base.summary.entries,
-      priorErrors: base.summary.errors, priorWarnings: base.summary.warnings }
+      priorErrors: base.summary.errors, priorWarnings: base.summary.warnings,
+      ...(roots ? { alignedRoots: roots } : {}), ...(base.zip ? { baseZip: base.zip } : {}) }
   };
 }
 
@@ -824,7 +893,7 @@ async function readZip(blob, { encoding = 'auto' } = {}) {
 
 // web/worker.mjs
 let initialPaths = [], currentPaths = [], plan = [], zipInfo;
-let zipBlob, activeEncoding, activePrefix;
+let zipBlob, activeEncoding, activePrefix, baseline, aligned = false;
 const maxHistory = 60;
 
 async function loadSource(source, encoding) {
@@ -846,8 +915,15 @@ async function loadSource(source, encoding) {
   return { paths: parseList(source.text) };
 }
 
+async function readEarlier(source, encoding) {
+  const input = await loadSource(source, encoding);
+  if (!input.paths.length) throw problem('Choose a non-empty earlier version.', '旧版清单为空，请重新选择。');
+  return { ...input, name: source.file?.name };
+}
+
 async function respond(data) {
   let next = currentPaths, nextPlan = plan, loaded;
+  let earlier = baseline, align = aligned;
   const prefix = data.prefix ?? activePrefix;
   const encoding = data.encoding ?? activeEncoding;
   if (data.type === 'load') {
@@ -855,6 +931,13 @@ async function respond(data) {
     next = loaded.paths;
     nextPlan = [];
     if (!next.length) throw problem('No entries found. Choose a non-empty source.', '没有可检查的路径，请换一份文件或清单。');
+    earlier = data.earlier ? await readEarlier(data.earlier, encoding) : undefined;
+    align = Boolean(data.align);
+  } else if (data.type === 'baseline') {
+    earlier = data.source ? await readEarlier(data.source, encoding) : undefined;
+    align = false;
+  } else if (data.type === 'align') {
+    align = Boolean(data.enabled);
   } else if (data.type === 'rename') {
     if (plan.length >= maxHistory) throw problem('Export this plan before starting another batch (60 steps).', '已试改 60 步，请先导出方案，再开始下一批。');
     const result = rehearse(next, data.from, data.name);
@@ -867,12 +950,26 @@ async function respond(data) {
       next = next.map(path => (step.from.endsWith('/') ? path.startsWith(step.from) : path === step.from)
         ? step.to + path.slice(step.from.length) : path);
     }
-  } else if (data.type === 'settings' && zipBlob && encoding !== activeEncoding) {
-    if (plan.length) throw problem('Reset the rename plan before changing the ZIP encoding.', '请先撤销试改，再更换 ZIP 编码。');
-    loaded = await loadSource({ kind: 'zip', file: zipBlob }, encoding);
-    next = loaded.paths;
+  } else if (data.type === 'settings' && encoding !== activeEncoding) {
+    if (zipBlob) {
+      if (plan.length) throw problem('Reset the rename plan before changing the ZIP encoding.', '请先撤销试改，再更换 ZIP 编码。');
+      loaded = await loadSource({ kind: 'zip', file: zipBlob }, encoding);
+      next = loaded.paths;
+    }
+    if (earlier?.file) earlier = await readEarlier({ kind: 'zip', file: earlier.file }, encoding);
   }
-  const report = audit(next, { prefix });
+  // Commit both snapshots together, only after every read and audit has succeeded.
+  let report = audit(next, { prefix });
+  let roots = null;
+  if (earlier) {
+    if (earlier.report?.prefix !== prefix) {
+      const base = audit(earlier.paths, { prefix });
+      if (earlier.info) base.zip = earlier.info;
+      earlier = { ...earlier, report: base };
+    }
+    roots = wrapperPair(next, earlier.paths);
+    report = compare(report, earlier.report, align ? roots : null);
+  }
   if (loaded) {
     initialPaths = next;
     zipInfo = loaded.info;
@@ -880,11 +977,13 @@ async function respond(data) {
   }
   currentPaths = next;
   plan = nextPlan;
+  baseline = earlier;
+  aligned = Boolean(align && roots);
   activeEncoding = encoding;
   activePrefix = prefix;
   if (zipInfo) report.zip = zipInfo;
   if (plan.length) report.plan = plan;
-  self.postMessage({ type: data.type, report, paths: next, encoding });
+  self.postMessage({ type: data.type, report, paths: next, encoding, roots, earlierName: earlier?.name });
 }
 
 self.onmessage = event => respond(event.data).catch(error => {
@@ -894,9 +993,10 @@ self.onmessage = event => respond(event.data).catch(error => {
 </script>
 <script type="module">
 const exampleList = "README.md\ndocs/specifications/archive/APR-SPEC.md\ndocs/specifications/archive/apr-spec.md\npython/xnvme-core/aux/patch_ctypes_bindings.py\nassets/Café.svg\nassets/Café.svg\nTests/setup.js\ntests/rules.js\nrelease/plan?.txt\nsrc/index.js\n";
+const demoBefore = "bundle-1.0/README.md\nbundle-1.0/docs/guide.md\nbundle-1.0/assets/aux/icon.svg\n", demoAfter = "bundle-1.1/README.md\nbundle-1.1/docs/guide.md\nbundle-1.1/assets/aux/icon.svg\nbundle-1.1/docs/Guide.md\n";
 // src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -1129,30 +1229,57 @@ function countFindings(findings) {
   return { errors, warnings: findings.length - errors };
 }
 
+// Only an unambiguous enclosing directory may be aligned. Keep the original
+// paths in both audits so we never hide a newly invalid root or a length limit.
+function wrapper(paths) {
+  const path = paths[0];
+  if (!path) return null;
+  const slash = path.indexOf('/');
+  if (slash < 1) return null;
+  const root = path.slice(0, slash + 1);
+  let child = false;
+  for (const entry of paths) {
+    if (!entry.startsWith(root) || !isRelative(bare(entry)) || entry.endsWith('//')) return null;
+    if (entry !== root) child = true;
+  }
+  return child ? root : null;
+}
+
+function wrapperPair(current, previous) {
+  const after = wrapper(current);
+  const before = wrapper(previous);
+  return before && after && before !== after ? { before, after } : null;
+}
+
 // A collision that lost a member has improved. A new member in an old group
 // is still a regression. Check whole groups, never just the changed filenames.
-function remaining(current, prior) {
+function remaining(current, prior, roots) {
+  // Child keys start with '/', which cannot occur at the start of a valid
+  // wrapper. Do not prepend a potentially very long previous root to each key.
+  const key = (path, root) => root && path.length > root.length && path.startsWith(root)
+    ? path.slice(root.length - 1) : path;
   const index = new Map();
   for (const issue of prior) {
     const id = issue.rule + '\0' + issue.platforms.join(',');
     if (!index.has(id)) index.set(id, new Map());
-    for (const path of issue.paths) index.get(id).set(path, issue);
+    for (const path of issue.paths) index.get(id).set(key(path, roots?.before), issue);
   }
   return current.filter(item => {
     const table = index.get(item.rule + '\0' + item.platforms.join(','));
-    const old = table?.get(item.paths[0]);
-    return !old || (item.copies ?? 1) > (old.copies ?? 1) || !item.paths.every(path => table.get(path) === old);
+    const old = table?.get(key(item.paths[0], roots?.after));
+    return !old || (item.copies ?? 1) > (old.copies ?? 1) || !item.paths.every(path => table.get(key(path, roots?.after)) === old);
   });
 }
 
-function compare(report, base) {
+function compare(report, base, roots = null) {
   if (report.prefix !== base.prefix) throw new Error('Use the same prefix for both trees.');
-  const findings = remaining(report.findings, base.findings);
+  const findings = remaining(report.findings, base.findings, roots);
   return {
     ...report, findings,
     summary: { ...report.summary, ...countFindings(findings) },
     comparison: { ignored: report.findings.length - findings.length, baseEntries: base.summary.entries,
-      priorErrors: base.summary.errors, priorWarnings: base.summary.warnings }
+      priorErrors: base.summary.errors, priorWarnings: base.summary.warnings,
+      ...(roots ? { alignedRoots: roots } : {}), ...(base.zip ? { baseZip: base.zip } : {}) }
   };
 }
 
@@ -1270,6 +1397,11 @@ function markdown(report, lang = 'en') {
     zh ? '根目录预留 ' + report.prefix + ' 个 UTF-16 单元。仅检查路径名称。'
       : 'Root allowance is ' + report.prefix + ' UTF-16 units. Only path names were checked.', ''];
   if (report.zip) out.push(zipNote(report.zip, lang), '');
+  const roots = report.comparison?.alignedRoots;
+  if (roots) out.push(zh ? '比对时已对齐顶层目录（旧版 → 新版）' : 'Matched enclosing folders (earlier → current)',
+    '', line(roots.before) + ' → ' + line(roots.after).trimStart(), '');
+  const prior = zipNote(report.comparison?.baseZip, lang);
+  if (prior) out.push((zh ? '旧版 ZIP · ' : 'Earlier ZIP · ') + prior, '');
   if (report.plan?.length) {
     out.push(zh ? '## 试改方案（原文件未修改）' : '## Proposed renames (no files changed)', '');
     for (const step of report.plan) {
@@ -1306,6 +1438,10 @@ function renderReport(report, { format = 'text', lang = 'en' } = {}) {
   if (!['github', 'text'].includes(format)) throw new Error('Unknown format.');
   const out = ['TreeFerry ' + report.version + ' · ' + summaryText(report, lang)];
   if (report.zip && zipNote(report.zip, lang)) out.push(zipNote(report.zip, lang));
+  const roots = report.comparison?.alignedRoots;
+  if (roots) out.push(lang === 'zh' ? '比较时已对齐两个顶层目录。' : 'Enclosing folders aligned for comparison.');
+  const prior = zipNote(report.comparison?.baseZip, lang);
+  if (prior) out.push((lang === 'zh' ? '旧版 ZIP · ' : 'Earlier ZIP · ') + prior);
   const max = format === 'github' ? 50 : report.findings.length;
   for (const issue of report.findings.slice(0, max)) {
     const { title, fix } = describe(issue.rule, lang);
@@ -1356,11 +1492,17 @@ function button(label, action, css = 'outline') {
   return btn;
 }
 const labels = {
-  offline: ['离线运行', 'Offline'],
+  offline: ['本机处理', 'Runs locally'],
   help: ['使用说明', 'Help'],
   headline: ['跨平台文件名检查', 'Check file names across platforms'],
   lead: ['提前发现可能让 Git 检出或 ZIP 解压失败的路径，试试怎么改名。', 'Find Git checkout and ZIP extraction conflicts. Preview a rename before changing files.'],
   sample: ['试用示例', 'Try example'],
+  compareHead: ['只看新版多了哪些问题', 'What changed between releases?'],
+  compareHelp: ['先打开新版 ZIP 或清单，再点「对比旧版」。也可以用两份内置清单试一遍。', 'Open the new ZIP or list first, then choose Compare. Or try two built-in lists.'],
+  compareSample: ['试用版本对比', 'Try comparison'],
+  compare: ['对比旧版', 'Compare'],
+  feedback: ['反馈问题', 'Report an issue'],
+  getOffline: ['下载离线版', 'Download offline'],
   drag: ['拖入 ZIP 文件或路径清单', 'Drop a ZIP or a path list here'],
   formats: ['支持 ZIP、TXT 和 Git 路径清单，最多 10 万条路径', 'ZIP, TXT or Git path list · up to 100,000 entries'],
   browse: ['选择文件', 'Choose file'],
@@ -1378,14 +1520,16 @@ const labels = {
   busy: ['正在检查路径…', 'Checking names…']
 };
 
-let lang = location.hash === '#en' ? 'en' : 'zh';
+// Recognize only fixed example identifiers. No visitor-supplied paths in URLs.
+let lang = /^#en(?:-demo)?$/u.test(location.hash) ? 'en'
+  : /^#zh(?:-demo)?$/u.test(location.hash) || /^zh/iu.test(navigator.language) ? 'zh' : 'en';
 const tr = (zh, en) => lang === 'zh' ? zh : en;
 const label = key => tr(...labels[key]);
 const pretty = n => n.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US');
 const languageName = value => value === 'auto' ? tr('自动识别', 'Auto') : value === 'utf8' ? 'UTF-8' : value.toUpperCase();
 let options = { prefix: 32, encoding: 'auto' };
 let worker, activeSource, pendingSource, report, paths = [], tab = 'all', selected = 0, page = 0, filtered = [];
-let busyTimer, toastTimer;
+let busyTimer, toastTimer, earlierName, roots;
 const pageSize = 40;
 const mobile = () => matchMedia('(max-width:760px)').matches;
 
@@ -1394,6 +1538,8 @@ function translate() {
   document.title = 'TreeFerry · ' + label('headline');
   document.querySelectorAll('[data-i]').forEach(node => { node.textContent = label(node.dataset.i); });
   $('language').textContent = tr('English', '中文');
+  $('getOffline').hidden = location.protocol === 'file:';
+  $('compare').querySelector('span').textContent = report?.comparison ? tr('更换旧版', 'Replace base') : label('compare');
   $('close').setAttribute('aria-label', tr('关闭', 'Close'));
   $('search').placeholder = tr('搜索路径或问题类型', 'Search paths or rules');
   $('search').setAttribute('aria-label', $('search').placeholder);
@@ -1424,6 +1570,8 @@ function help() {
     el('p', tr('已经解压到本机的文件夹可能丢失冲突文件。文件夹模式只检查浏览器列出的文件名，略过 .git 和空目录。ZIP 模式仅读取尾部与目录信息，不解压。', 'Your file system may already have merged names. Folder mode sees the files your browser lists, excluding .git and empty directories. ZIP mode reads the tail and central directory without extracting.')),
     el('h3', tr('如何处理结果', 'Review and rehearse')),
     el('p', tr('点选问题，填写一个新名字并试改。试改目录时会同步更新下面的路径。导出 Markdown 或 JSON 方案后，在原仓库中自行改名并更新引用。', 'Select a finding and preview a new name. Renaming a folder also updates descendants. Export a Markdown or JSON plan and apply it in your repository, including any references.')),
+    el('h3', label('compareHead')),
+    el('p', tr('先检查新版，再选择旧版 ZIP 或清单。默认按完整路径匹配。两个版本各自只有一个外层目录且目录名不同时，可勾选对齐目录。仅在它们代表同一个项目时使用。试改、导出和错误统计都以新版为准。', 'Check the current version, then select an earlier ZIP or list. Paths match exactly by default. If each version has one enclosing folder with a different name, align the folders only if they represent the same project. Previews and exports use current paths.')),
     el('h3', tr('检查范围', 'Scope')),
     el('p', tr('按常见文件系统的规则估算。不同磁盘、编码和程序可能表现不同。无法验证文件内容、链接目标、归档完整性或解压安全性。', 'These are portability heuristics. File systems, encodings and applications vary. Contents, link targets, archive integrity and extraction safety are outside this check.')),
     button(tr('返回', 'Close'), closeModal, 'primary'));
@@ -1499,7 +1647,8 @@ function exportChoices() {
     closeModal();
   }
   dialog(label('download'),
-    el('p', tr('导出所有问题和试改记录，不受当前筛选影响。报告包含路径名称，分享前请留意隐私。', 'Exports all findings and proposed renames, regardless of filters. Reports include path names. Review them before sharing.')),
+    ...(report.comparison ? [el('p', tr('当前只导出新增问题。需要列出全部问题时，请先退出版本对比。', 'This export lists new findings only. End comparison to include existing findings.'))] : []),
+    el('p', tr('导出包含试改记录，不受搜索和分类筛选影响。报告包含路径名称，分享前请留意隐私。', 'Exports include proposed renames and ignore search and category filters. Review path names before sharing.')),
     button(tr('下载 Markdown 报告', 'Download Markdown'), () => save('md'), 'primary'),
     button(tr('下载 JSON 数据', 'Download JSON'), () => save('json')));
 }
@@ -1514,14 +1663,15 @@ function setBusy(value) {
 }
 function home() {
   worker?.terminate();
-  worker = pendingSource = activeSource = report = undefined;
+  worker = pendingSource = activeSource = report = earlierName = roots = undefined;
   paths = []; filtered = [];
   setBusy(false);
   $('search').value = '';
   $('workspace').hidden = true;
   $('welcome').hidden = false;
+  if (location.protocol !== 'file:' && /^#(?:en|zh)-demo$/u.test(location.hash)) history.replaceState(null, '', '#' + lang);
   $('toast').hidden = true;
-  for (const id of ['rows', 'detail', 'fileTitle', 'notices', 'modalBody']) $(id).replaceChildren();
+  for (const id of ['rows', 'detail', 'fileTitle', 'notices', 'modalBody', 'comparison']) $(id).replaceChildren();
   $('browse').focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -1549,6 +1699,7 @@ function send(data) {
         $('search').value = ''; tab = 'all';
       }
       report = message.report; paths = message.paths;
+      earlierName = message.earlierName; roots = message.roots;
       options = { prefix: report.prefix, encoding: message.encoding };
       $('workspace').hidden = false;
       $('welcome').hidden = true;
@@ -1569,16 +1720,48 @@ function send(data) {
   setBusy(true);
   worker.postMessage(data);
 }
-function load(source, name) {
+function load(source, name, earlier) {
   pendingSource = { kind: source.kind, name };
-  send({ type: 'load', source, ...options });
+  send({ type: 'load', source, earlier, align: Boolean(earlier), ...options });
 }
-function chooseFile(file) {
+function tryComparison() {
+  load({ kind: 'sample', text: demoAfter }, 'after.txt', { kind: 'sample', text: demoBefore });
+}
+function chooseFile(file, earlier = false) {
   if (!file) return;
-  if (/\.(zip|jar|whl)$/iu.test(file.name)) load({ kind: 'zip', file }, file.name);
-  else if (/\.(txt|lst|paths|list|nul)$/iu.test(file.name)) load({ kind: 'list', file }, file.name);
-  else errorBox(tr('请选择 .zip、.jar、.whl 或 UTF-8 清单（.txt、.paths、.lst、.list、.nul）。文件夹请用“选择文件夹”。',
+  let kind;
+  if (/\.(zip|jar|whl)$/iu.test(file.name)) kind = 'zip';
+  else if (/\.(txt|lst|paths|list|nul)$/iu.test(file.name)) kind = 'list';
+  else return errorBox(tr('请选择 .zip、.jar、.whl 或 UTF-8 清单（.txt、.paths、.lst、.list、.nul）。文件夹请用“选择文件夹”。',
     'Choose a .zip, .jar, .whl or a UTF-8 list (.txt, .paths, .lst, .list, .nul). Use the folder button for directories.'));
+  if (earlier) send({ type: 'baseline', source: { kind, file } });
+  else load({ kind, file }, file.name);
+}
+function renderComparison() {
+  const panel = $('comparison');
+  panel.replaceChildren();
+  const info = report.comparison;
+  panel.hidden = !info;
+  if (!info) return;
+  const row = el('div', undefined, 'compareRow');
+  const heading = el('div');
+  heading.append(el('strong', tr('只看新增问题', 'New findings only')),
+    el('span', tr('上版 ', 'Earlier file ')), el('code', displayPath(earlierName || 'before.txt')),
+    el('span', tr(' · 已忽略 ' + info.ignored + ' 项原有问题', ' · ' + info.ignored + ' existing findings omitted')));
+  row.append(heading, button(tr('退出对比', 'End comparison'), () => send({ type: 'baseline', source: null }), 'quiet'));
+  panel.append(row);
+  if (roots) {
+    const labelNode = el('label');
+    const check = el('input');
+    check.type = 'checkbox';
+    check.checked = Boolean(info.alignedRoots);
+    check.onchange = () => send({ type: 'align', enabled: check.checked });
+    labelNode.append(check, el('span', tr('对齐顶层目录', 'Match enclosing folders')),
+      el('code', displayPath(roots.before) + ' → ' + displayPath(roots.after)));
+    panel.append(labelNode);
+  }
+  const note = zipNote(info.baseZip, lang);
+  if (note) panel.append(el('p', tr('旧版 ZIP · ', 'Earlier ZIP · ') + note));
 }
 
 function render() {
@@ -1588,8 +1771,9 @@ function render() {
   $('fileTitle').title = displayPath(name);
   const { entries, errors, warnings, longest, prefixBudget } = report.summary;
   $('summary').replaceChildren();
-  for (const [value, title, css] of [[entries, tr('条路径', 'entries'), ''], [errors, tr('项错误', 'errors'), 'error'],
-    [warnings, tr('项提醒', 'warnings'), 'warning']]) {
+  const delta = report.comparison ? tr('项新增', 'new ') : tr('项', '');
+  for (const [value, title, css] of [[entries, tr('条路径', 'entries'), ''], [errors, delta + tr('错误', errors === 1 ? 'error' : 'errors'), 'error'],
+    [warnings, delta + tr('提醒', warnings === 1 ? 'warning' : 'warnings'), 'warning']]) {
     const metric = el('div', undefined, 'metric ' + (value ? css : ''));
     metric.append(el('b', pretty(value)), el('span', title));
     $('summary').append(metric);
@@ -1599,6 +1783,7 @@ function render() {
     : zipNote(report.zip, lang);
   $('notices').textContent = notice;
   $('notices').hidden = !notice;
+  renderComparison();
   $('history').hidden = !report.plan?.length;
   if (report.plan) $('viewPlan').textContent = tr('查看 ' + report.plan.length + ' 步试改方案', 'View proposal (' + report.plan.length + ')');
   $('rootBudget').textContent = tr('最长相对路径 ' + longest + ' 个 UTF-16 单元 · ' +
@@ -1640,7 +1825,8 @@ function renderRows() {
   if (!filtered.length) {
     const clean = !report.findings.length && tab === 'all' && !$('search').value;
     const placeholder = el('div', undefined, 'empty');
-    placeholder.append(el('p', clean ? tr('没有待处理的问题', 'No open findings') : tr('没有匹配结果', 'No matches')));
+    placeholder.append(el('p', clean ? (report.comparison ? tr('没有新增问题', 'No new findings') :
+      tr('没有待处理的问题', 'No open findings')) : tr('没有匹配结果', 'No matches')));
     if (!clean) placeholder.append(button(tr('清除筛选', 'Clear filters'), () => {
       $('search').value = ''; tab = 'all'; selected = page = 0; renderFilters(); filterRows();
     }, 'quiet'));
@@ -1748,8 +1934,11 @@ function detail() {
   if (!item) {
     const clean = report.findings.length === 0 && tab === 'all' && !$('search').value.trim();
     const center = el('div', undefined, 'empty');
-    center.append(icon(clean ? 'check' : 'search'), el('h2', clean ? tr('未发现路径问题', 'No names flagged') : tr('没有匹配的问题', 'No matching findings')),
-      el('p', clean ? tr('当前清单通过了已启用的规则。检查范围仅限名称，不包含内容或链接目标。', 'The current list passes these rules. File contents and link targets were not checked.')
+    const solved = report.comparison ? tr('未发现新增问题', 'No new findings') : tr('未发现路径问题', 'No names flagged');
+    const note = report.comparison ? tr('对比只显示新增问题。退出对比后可查看原有问题。', 'Existing findings may remain. End comparison to view the full report.')
+      : tr('当前清单通过了已启用的规则。检查范围仅限名称，不包含内容或链接目标。', 'The current list passes these rules. File contents and link targets were not checked.');
+    center.append(icon(clean ? 'check' : 'search'), el('h2', clean ? solved : tr('没有匹配的问题', 'No matching findings')),
+      el('p', clean ? note
         : tr('请换一个关键词，或清除筛选。', 'Try a different search term or filter.')));
     if (clean) center.append(button(tr('查看路径清单', 'View paths'), () => {
       tab = 'paths'; $('search').value = ''; selected = page = 0; renderFilters(); filterRows();
@@ -1812,6 +2001,13 @@ $('folderPicker').onchange = event => {
 };
 $('paste').onclick = paste;
 $('sample').onclick = () => load({ kind: 'sample', text: exampleList });
+$('compareSample').onclick = tryComparison;
+$('compare').onclick = () => $('earlierPicker').click();
+$('earlierPicker').onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  chooseFile(file, true);
+};
 $('back').onclick = () => confirmPlan(home);
 $('undo').onclick = () => send({ type: 'undo' });
 $('reset').onclick = () => confirmPlan(() => send({ type: 'reset' }));
@@ -1835,6 +2031,7 @@ $('drop').ondrop = e => {
   chooseFile(e.dataTransfer.files[0]);
 };
 translate();
+if (location.hash === '#zh-demo' || location.hash === '#en-demo') tryComparison();
 
 </script>
 </body>

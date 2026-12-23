@@ -91,6 +91,47 @@ test('CLI inspects a real ZIP made by git archive', t => {
   assert.equal(JSON.parse(result.stdout).summary.files, 2);
 });
 
+test('two git archive ZIPs isolate a case collision with an unchanged member', t => {
+  const { root, git } = repoFor(t);
+  const oid = git(['rev-parse', 'HEAD:file.txt']);
+  function make(name, entries) {
+    const tree = git(['mktree', '-z'], entries.map(path => '100644 blob ' + oid + '\t' + path + '\0').join(''));
+    const target = join(root, name + '.zip');
+    git(['archive', '--format=zip', '--output=' + target, '--prefix=' + name + '/', tree]);
+    return target;
+  }
+  // git archive on Windows refuses reserved device names even in a bare tree.
+  const before = make('v1', ['cover.png', 'Cover.png', 'guide.md']);
+  const after = make('v2', ['cover.png', 'Cover.png', 'guide.md', 'Guide.md']);
+  const args = ['--zip', after, '--base-zip', before, '--format', 'json'];
+  const exact = JSON.parse(cli(args).stdout);
+  assert.equal(exact.summary.errors, 2);
+  const diff = cli([...args, '--align-roots']);
+  assert.equal(diff.status, 1, diff.stderr);
+  const report = JSON.parse(diff.stdout);
+  assert.equal(report.comparison.ignored, 1);
+  assert.deepEqual(report.comparison.alignedRoots, { before: 'v1/', after: 'v2/' });
+  assert.deepEqual(report.findings.map(f => f.paths), [['v2/Guide.md', 'v2/guide.md']]);
+  assert.equal(cli(['--zip', after, '--base-zip', after]).status, 0);
+  assert.equal(cli(['--zip', before, '--base-zip', after, '--align-roots']).status, 0);
+  const fromList = cli(['--zip', after, '--base-list', '-', '--align-roots', '--format', 'markdown'], 'v1/cover.png\nv1/Cover.png\nv1/guide.md');
+  assert.match(fromList.stdout, /Matched enclosing folders/u);
+  assert.match(fromList.stdout, /v2\/Guide.md/u);
+});
+
+test('CLI supports list pairs and rejects ambiguous baselines', () => {
+  const before = fileURLToPath(new URL('../examples/before.txt', import.meta.url));
+  const after = fileURLToPath(new URL('../examples/after.txt', import.meta.url));
+  assert.equal(cli(['--list', after, '--base-list', before, '--align-roots']).status, 1);
+  assert.equal(cli(['--list', before, '--base-list', before]).status, 0);
+  for (const args of [
+    ['--base-zip', before], ['--base-list', before], ['--list', after, '--align-roots'],
+    ['--list', after, '--base-list', before, '--base-zip', before],
+    ['--list', '-', '--base-list', '-'], ['--list', before, '--base-list', before, '--align-roots'],
+    ['--list', '-', '--base-list', before, '--align-roots'], ['--ref', 'HEAD', '--base-list', before]
+  ]) assert.equal(cli(args, 'a/file\nb/file').status, 2, args.join(' '));
+});
+
 test('action wrapper uses the specified workspace, comparison and failure threshold', t => {
   const { root, git } = repoFor(t);
   const oid = git(['rev-parse', 'HEAD:file.txt']);

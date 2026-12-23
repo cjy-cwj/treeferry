@@ -48,6 +48,11 @@ export function markdown(report, lang = 'en') {
     zh ? '根目录预留 ' + report.prefix + ' 个 UTF-16 单元。仅检查路径名称。'
       : 'Root allowance is ' + report.prefix + ' UTF-16 units. Only path names were checked.', ''];
   if (report.zip) out.push(zipNote(report.zip, lang), '');
+  const roots = report.comparison?.alignedRoots;
+  if (roots) out.push(zh ? '比对时已对齐顶层目录（旧版 → 新版）' : 'Matched enclosing folders (earlier → current)',
+    '', line(roots.before) + ' → ' + line(roots.after).trimStart(), '');
+  const prior = zipNote(report.comparison?.baseZip, lang);
+  if (prior) out.push((zh ? '旧版 ZIP · ' : 'Earlier ZIP · ') + prior, '');
   if (report.plan?.length) {
     out.push(zh ? '## 试改方案（原文件未修改）' : '## Proposed renames (no files changed)', '');
     for (const step of report.plan) {
@@ -84,6 +89,10 @@ export function renderReport(report, { format = 'text', lang = 'en' } = {}) {
   if (!['github', 'text'].includes(format)) throw new Error('Unknown format.');
   const out = ['TreeFerry ' + report.version + ' · ' + summaryText(report, lang)];
   if (report.zip && zipNote(report.zip, lang)) out.push(zipNote(report.zip, lang));
+  const roots = report.comparison?.alignedRoots;
+  if (roots) out.push(lang === 'zh' ? '比较时已对齐两个顶层目录。' : 'Enclosing folders aligned for comparison.');
+  const prior = zipNote(report.comparison?.baseZip, lang);
+  if (prior) out.push((lang === 'zh' ? '旧版 ZIP · ' : 'Earlier ZIP · ') + prior);
   const max = format === 'github' ? 50 : report.findings.length;
   for (const issue of report.findings.slice(0, max)) {
     const { title, fix } = describe(issue.rule, lang);

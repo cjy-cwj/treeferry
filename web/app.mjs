@@ -25,11 +25,17 @@ function button(label, action, css = 'outline') {
   return btn;
 }
 const labels = {
-  offline: ['离线运行', 'Offline'],
+  offline: ['本机处理', 'Runs locally'],
   help: ['使用说明', 'Help'],
   headline: ['跨平台文件名检查', 'Check file names across platforms'],
   lead: ['提前发现可能让 Git 检出或 ZIP 解压失败的路径，试试怎么改名。', 'Find Git checkout and ZIP extraction conflicts. Preview a rename before changing files.'],
   sample: ['试用示例', 'Try example'],
+  compareHead: ['只看新版多了哪些问题', 'What changed between releases?'],
+  compareHelp: ['先打开新版 ZIP 或清单，再点「对比旧版」。也可以用两份内置清单试一遍。', 'Open the new ZIP or list first, then choose Compare. Or try two built-in lists.'],
+  compareSample: ['试用版本对比', 'Try comparison'],
+  compare: ['对比旧版', 'Compare'],
+  feedback: ['反馈问题', 'Report an issue'],
+  getOffline: ['下载离线版', 'Download offline'],
   drag: ['拖入 ZIP 文件或路径清单', 'Drop a ZIP or a path list here'],
   formats: ['支持 ZIP、TXT 和 Git 路径清单，最多 10 万条路径', 'ZIP, TXT or Git path list · up to 100,000 entries'],
   browse: ['选择文件', 'Choose file'],
@@ -47,14 +53,16 @@ const labels = {
   busy: ['正在检查路径…', 'Checking names…']
 };
 
-let lang = location.hash === '#en' ? 'en' : 'zh';
+// Recognize only fixed example identifiers. No visitor-supplied paths in URLs.
+let lang = /^#en(?:-demo)?$/u.test(location.hash) ? 'en'
+  : /^#zh(?:-demo)?$/u.test(location.hash) || /^zh/iu.test(navigator.language) ? 'zh' : 'en';
 const tr = (zh, en) => lang === 'zh' ? zh : en;
 const label = key => tr(...labels[key]);
 const pretty = n => n.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US');
 const languageName = value => value === 'auto' ? tr('自动识别', 'Auto') : value === 'utf8' ? 'UTF-8' : value.toUpperCase();
 let options = { prefix: 32, encoding: 'auto' };
 let worker, activeSource, pendingSource, report, paths = [], tab = 'all', selected = 0, page = 0, filtered = [];
-let busyTimer, toastTimer;
+let busyTimer, toastTimer, earlierName, roots;
 const pageSize = 40;
 const mobile = () => matchMedia('(max-width:760px)').matches;
 
@@ -63,6 +71,8 @@ function translate() {
   document.title = 'TreeFerry · ' + label('headline');
   document.querySelectorAll('[data-i]').forEach(node => { node.textContent = label(node.dataset.i); });
   $('language').textContent = tr('English', '中文');
+  $('getOffline').hidden = location.protocol === 'file:';
+  $('compare').querySelector('span').textContent = report?.comparison ? tr('更换旧版', 'Replace base') : label('compare');
   $('close').setAttribute('aria-label', tr('关闭', 'Close'));
   $('search').placeholder = tr('搜索路径或问题类型', 'Search paths or rules');
   $('search').setAttribute('aria-label', $('search').placeholder);
@@ -93,6 +103,8 @@ function help() {
     el('p', tr('已经解压到本机的文件夹可能丢失冲突文件。文件夹模式只检查浏览器列出的文件名，略过 .git 和空目录。ZIP 模式仅读取尾部与目录信息，不解压。', 'Your file system may already have merged names. Folder mode sees the files your browser lists, excluding .git and empty directories. ZIP mode reads the tail and central directory without extracting.')),
     el('h3', tr('如何处理结果', 'Review and rehearse')),
     el('p', tr('点选问题，填写一个新名字并试改。试改目录时会同步更新下面的路径。导出 Markdown 或 JSON 方案后，在原仓库中自行改名并更新引用。', 'Select a finding and preview a new name. Renaming a folder also updates descendants. Export a Markdown or JSON plan and apply it in your repository, including any references.')),
+    el('h3', label('compareHead')),
+    el('p', tr('先检查新版，再选择旧版 ZIP 或清单。默认按完整路径匹配。两个版本各自只有一个外层目录且目录名不同时，可勾选对齐目录。仅在它们代表同一个项目时使用。试改、导出和错误统计都以新版为准。', 'Check the current version, then select an earlier ZIP or list. Paths match exactly by default. If each version has one enclosing folder with a different name, align the folders only if they represent the same project. Previews and exports use current paths.')),
     el('h3', tr('检查范围', 'Scope')),
     el('p', tr('按常见文件系统的规则估算。不同磁盘、编码和程序可能表现不同。无法验证文件内容、链接目标、归档完整性或解压安全性。', 'These are portability heuristics. File systems, encodings and applications vary. Contents, link targets, archive integrity and extraction safety are outside this check.')),
     button(tr('返回', 'Close'), closeModal, 'primary'));
@@ -168,7 +180,8 @@ function exportChoices() {
     closeModal();
   }
   dialog(label('download'),
-    el('p', tr('导出所有问题和试改记录，不受当前筛选影响。报告包含路径名称，分享前请留意隐私。', 'Exports all findings and proposed renames, regardless of filters. Reports include path names. Review them before sharing.')),
+    ...(report.comparison ? [el('p', tr('当前只导出新增问题。需要列出全部问题时，请先退出版本对比。', 'This export lists new findings only. End comparison to include existing findings.'))] : []),
+    el('p', tr('导出包含试改记录，不受搜索和分类筛选影响。报告包含路径名称，分享前请留意隐私。', 'Exports include proposed renames and ignore search and category filters. Review path names before sharing.')),
     button(tr('下载 Markdown 报告', 'Download Markdown'), () => save('md'), 'primary'),
     button(tr('下载 JSON 数据', 'Download JSON'), () => save('json')));
 }
@@ -183,14 +196,15 @@ function setBusy(value) {
 }
 function home() {
   worker?.terminate();
-  worker = pendingSource = activeSource = report = undefined;
+  worker = pendingSource = activeSource = report = earlierName = roots = undefined;
   paths = []; filtered = [];
   setBusy(false);
   $('search').value = '';
   $('workspace').hidden = true;
   $('welcome').hidden = false;
+  if (location.protocol !== 'file:' && /^#(?:en|zh)-demo$/u.test(location.hash)) history.replaceState(null, '', '#' + lang);
   $('toast').hidden = true;
-  for (const id of ['rows', 'detail', 'fileTitle', 'notices', 'modalBody']) $(id).replaceChildren();
+  for (const id of ['rows', 'detail', 'fileTitle', 'notices', 'modalBody', 'comparison']) $(id).replaceChildren();
   $('browse').focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -218,6 +232,7 @@ function send(data) {
         $('search').value = ''; tab = 'all';
       }
       report = message.report; paths = message.paths;
+      earlierName = message.earlierName; roots = message.roots;
       options = { prefix: report.prefix, encoding: message.encoding };
       $('workspace').hidden = false;
       $('welcome').hidden = true;
@@ -238,16 +253,48 @@ function send(data) {
   setBusy(true);
   worker.postMessage(data);
 }
-function load(source, name) {
+function load(source, name, earlier) {
   pendingSource = { kind: source.kind, name };
-  send({ type: 'load', source, ...options });
+  send({ type: 'load', source, earlier, align: Boolean(earlier), ...options });
 }
-function chooseFile(file) {
+function tryComparison() {
+  load({ kind: 'sample', text: demoAfter }, 'after.txt', { kind: 'sample', text: demoBefore });
+}
+function chooseFile(file, earlier = false) {
   if (!file) return;
-  if (/\.(zip|jar|whl)$/iu.test(file.name)) load({ kind: 'zip', file }, file.name);
-  else if (/\.(txt|lst|paths|list|nul)$/iu.test(file.name)) load({ kind: 'list', file }, file.name);
-  else errorBox(tr('请选择 .zip、.jar、.whl 或 UTF-8 清单（.txt、.paths、.lst、.list、.nul）。文件夹请用“选择文件夹”。',
+  let kind;
+  if (/\.(zip|jar|whl)$/iu.test(file.name)) kind = 'zip';
+  else if (/\.(txt|lst|paths|list|nul)$/iu.test(file.name)) kind = 'list';
+  else return errorBox(tr('请选择 .zip、.jar、.whl 或 UTF-8 清单（.txt、.paths、.lst、.list、.nul）。文件夹请用“选择文件夹”。',
     'Choose a .zip, .jar, .whl or a UTF-8 list (.txt, .paths, .lst, .list, .nul). Use the folder button for directories.'));
+  if (earlier) send({ type: 'baseline', source: { kind, file } });
+  else load({ kind, file }, file.name);
+}
+function renderComparison() {
+  const panel = $('comparison');
+  panel.replaceChildren();
+  const info = report.comparison;
+  panel.hidden = !info;
+  if (!info) return;
+  const row = el('div', undefined, 'compareRow');
+  const heading = el('div');
+  heading.append(el('strong', tr('只看新增问题', 'New findings only')),
+    el('span', tr('上版 ', 'Earlier file ')), el('code', displayPath(earlierName || 'before.txt')),
+    el('span', tr(' · 已忽略 ' + info.ignored + ' 项原有问题', ' · ' + info.ignored + ' existing findings omitted')));
+  row.append(heading, button(tr('退出对比', 'End comparison'), () => send({ type: 'baseline', source: null }), 'quiet'));
+  panel.append(row);
+  if (roots) {
+    const labelNode = el('label');
+    const check = el('input');
+    check.type = 'checkbox';
+    check.checked = Boolean(info.alignedRoots);
+    check.onchange = () => send({ type: 'align', enabled: check.checked });
+    labelNode.append(check, el('span', tr('对齐顶层目录', 'Match enclosing folders')),
+      el('code', displayPath(roots.before) + ' → ' + displayPath(roots.after)));
+    panel.append(labelNode);
+  }
+  const note = zipNote(info.baseZip, lang);
+  if (note) panel.append(el('p', tr('旧版 ZIP · ', 'Earlier ZIP · ') + note));
 }
 
 function render() {
@@ -257,8 +304,9 @@ function render() {
   $('fileTitle').title = displayPath(name);
   const { entries, errors, warnings, longest, prefixBudget } = report.summary;
   $('summary').replaceChildren();
-  for (const [value, title, css] of [[entries, tr('条路径', 'entries'), ''], [errors, tr('项错误', 'errors'), 'error'],
-    [warnings, tr('项提醒', 'warnings'), 'warning']]) {
+  const delta = report.comparison ? tr('项新增', 'new ') : tr('项', '');
+  for (const [value, title, css] of [[entries, tr('条路径', 'entries'), ''], [errors, delta + tr('错误', errors === 1 ? 'error' : 'errors'), 'error'],
+    [warnings, delta + tr('提醒', warnings === 1 ? 'warning' : 'warnings'), 'warning']]) {
     const metric = el('div', undefined, 'metric ' + (value ? css : ''));
     metric.append(el('b', pretty(value)), el('span', title));
     $('summary').append(metric);
@@ -268,6 +316,7 @@ function render() {
     : zipNote(report.zip, lang);
   $('notices').textContent = notice;
   $('notices').hidden = !notice;
+  renderComparison();
   $('history').hidden = !report.plan?.length;
   if (report.plan) $('viewPlan').textContent = tr('查看 ' + report.plan.length + ' 步试改方案', 'View proposal (' + report.plan.length + ')');
   $('rootBudget').textContent = tr('最长相对路径 ' + longest + ' 个 UTF-16 单元 · ' +
@@ -309,7 +358,8 @@ function renderRows() {
   if (!filtered.length) {
     const clean = !report.findings.length && tab === 'all' && !$('search').value;
     const placeholder = el('div', undefined, 'empty');
-    placeholder.append(el('p', clean ? tr('没有待处理的问题', 'No open findings') : tr('没有匹配结果', 'No matches')));
+    placeholder.append(el('p', clean ? (report.comparison ? tr('没有新增问题', 'No new findings') :
+      tr('没有待处理的问题', 'No open findings')) : tr('没有匹配结果', 'No matches')));
     if (!clean) placeholder.append(button(tr('清除筛选', 'Clear filters'), () => {
       $('search').value = ''; tab = 'all'; selected = page = 0; renderFilters(); filterRows();
     }, 'quiet'));
@@ -417,8 +467,11 @@ function detail() {
   if (!item) {
     const clean = report.findings.length === 0 && tab === 'all' && !$('search').value.trim();
     const center = el('div', undefined, 'empty');
-    center.append(icon(clean ? 'check' : 'search'), el('h2', clean ? tr('未发现路径问题', 'No names flagged') : tr('没有匹配的问题', 'No matching findings')),
-      el('p', clean ? tr('当前清单通过了已启用的规则。检查范围仅限名称，不包含内容或链接目标。', 'The current list passes these rules. File contents and link targets were not checked.')
+    const solved = report.comparison ? tr('未发现新增问题', 'No new findings') : tr('未发现路径问题', 'No names flagged');
+    const note = report.comparison ? tr('对比只显示新增问题。退出对比后可查看原有问题。', 'Existing findings may remain. End comparison to view the full report.')
+      : tr('当前清单通过了已启用的规则。检查范围仅限名称，不包含内容或链接目标。', 'The current list passes these rules. File contents and link targets were not checked.');
+    center.append(icon(clean ? 'check' : 'search'), el('h2', clean ? solved : tr('没有匹配的问题', 'No matching findings')),
+      el('p', clean ? note
         : tr('请换一个关键词，或清除筛选。', 'Try a different search term or filter.')));
     if (clean) center.append(button(tr('查看路径清单', 'View paths'), () => {
       tab = 'paths'; $('search').value = ''; selected = page = 0; renderFilters(); filterRows();
@@ -481,6 +534,13 @@ $('folderPicker').onchange = event => {
 };
 $('paste').onclick = paste;
 $('sample').onclick = () => load({ kind: 'sample', text: exampleList });
+$('compareSample').onclick = tryComparison;
+$('compare').onclick = () => $('earlierPicker').click();
+$('earlierPicker').onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  chooseFile(file, true);
+};
 $('back').onclick = () => confirmPlan(home);
 $('undo').onclick = () => send({ type: 'undo' });
 $('reset').onclick = () => confirmPlan(() => send({ type: 'reset' }));
@@ -504,3 +564,4 @@ $('drop').ondrop = e => {
   chooseFile(e.dataTransfer.files[0]);
 };
 translate();
+if (location.hash === '#zh-demo' || location.hash === '#en-demo') tryComparison();

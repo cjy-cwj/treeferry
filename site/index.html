@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="{{locale}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta name="theme-color" content="#f8f9f2">
+  <link rel="canonical" href="{{canonical}}">
+  <link rel="alternate" hreflang="zh-Hans" href="{{base}}zh/">
+  <link rel="alternate" hreflang="en" href="{{base}}">
+  <link rel="alternate" hreflang="x-default" href="{{base}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:url" content="{{canonical}}">
+  <meta property="og:image" content="{{base}}preview-{{lang}}.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="{{imageAlt}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="{{dir}}mark.svg">
+  <link rel="stylesheet" href="{{dir}}landing.css">
+  <script defer src="{{dir}}landing.js"></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <a class="brand" href="./"><img src="{{dir}}mark.svg" width="39" height="39" alt="">TreeFerry</a>
+    <nav>
+      <a lang="{{otherLang}}" href="{{otherUrl}}">{{otherLabel}}</a>
+      <a class="docs" href="{{readme}}">{{docs}}</a>
+      <a class="source" href="{{repo}}">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div></header>
+  <main>
+    <section class="hero wrap">
+      <div class="copy">
+        <div class="eyebrow"><i></i>{{kicker}}</div>
+        <h1>{{first}}<br><em>{{second}}</em></h1>
+        <p>{{lead}}</p>
+        <div class="ctas">
+          <a class="action" href="{{dir}}TreeFerry.html#{{lang}}">{{open}} <span aria-hidden="true">→</span></a>
+          <a class="download" href="{{dir}}TreeFerry.html" download="TreeFerry.html">{{download}} <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="local">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
+          {{privacy}}
+        </div>
+      </div>
+      <article class="stage" aria-label="{{trial}}">
+        <div class="folderTab" aria-hidden="true"><span class="ear"></span><span></span></div>
+        <div class="panel">
+          <div class="tabs" role="group" aria-label="{{trial}}">
+            <button data-case="case" type="button" aria-pressed="true">{{case}}</button>
+            <button data-case="device" type="button" aria-pressed="false">{{device}}</button>
+            <button data-case="unicode" type="button" aria-pressed="false">Unicode</button>
+          </div>
+          <div class="sample" aria-live="polite" aria-atomic="true">
+            <div id="paths"><code>docs/<mark>g</mark>uide.md</code><code>docs/<mark>G</mark>uide.md</code></div>
+            <div class="finding"><strong id="result">{{startStatus}}</strong><span id="target">Windows · macOS</span></div>
+            <p id="diagnosis">{{startDesc}}</p>
+          </div>
+          <div class="preview">
+            <button type="button" id="preview" disabled>{{trial}}</button>
+            <button type="button" id="share" disabled>{{share}}</button>
+          </div>
+          <div id="shareStatus" role="status" hidden></div>
+          <noscript>{{noScript}}</noscript>
+        </div>
+      </article>
+    </section>
+    <section class="band">
+      <div class="wrap duo">
+        <div>
+          <div class="eyebrow"><i></i>{{compareLabel}}</div>
+          <h2>{{compareTitle}}</h2>
+          <p>{{compareText}}</p>
+          <a href="{{dir}}TreeFerry.html#{{lang}}-demo" class="inlineLink">{{tryDiff}} <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="changes">
+          <div class="chHead"><code>bundle-1.0/</code><span aria-hidden="true">→</span><code>bundle-1.1/</code></div>
+          <div class="delta"><code>assets/aux/icon.svg</code><span>{{existing}}</span></div>
+          <div class="delta"><code>docs/guide.md</code><span>{{kept}}</span></div>
+          <div class="delta new"><code>+ docs/Guide.md</code><span>{{added}}</span></div>
+          <div class="delta total"><span>{{oneNew}}</span><small>{{oneOld}}</small></div>
+        </div>
+      </div>
+    </section>
+    <section class="wrap bottom">
+      <div>
+        <h2>{{devTitle}}</h2>
+        <p>{{devText}}</p>
+        <div class="terminal"><code id="command">node bin/treeferry.mjs --list examples/after.txt --base-list examples/before.txt --align-roots --fail-on never{{languageFlag}}</code><button id="copy" type="button">{{copy}}</button></div>
+        <a href="{{workflow}}" class="inlineLink">{{workflowText}} ↗</a>
+      </div>
+      <div>
+        <h2>{{casesTitle}}</h2>
+        <p>{{casesText}}</p>
+        <a class="inlineLink" href="{{cases}}">{{casesLink}} ↗</a>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap foot">
+    <div>TreeFerry v{{version}} · MIT</div><a href="{{feedback}}">{{feedbackText}} ↗</a>
+    <p>{{limits}}</p>
+  </div></footer>
+</body>
+</html>

@@ -156,30 +156,57 @@ export function countFindings(findings) {
   return { errors, warnings: findings.length - errors };
 }
 
+// Only an unambiguous enclosing directory may be aligned. Keep the original
+// paths in both audits so we never hide a newly invalid root or a length limit.
+function wrapper(paths) {
+  const path = paths[0];
+  if (!path) return null;
+  const slash = path.indexOf('/');
+  if (slash < 1) return null;
+  const root = path.slice(0, slash + 1);
+  let child = false;
+  for (const entry of paths) {
+    if (!entry.startsWith(root) || !isRelative(bare(entry)) || entry.endsWith('//')) return null;
+    if (entry !== root) child = true;
+  }
+  return child ? root : null;
+}
+
+export function wrapperPair(current, previous) {
+  const after = wrapper(current);
+  const before = wrapper(previous);
+  return before && after && before !== after ? { before, after } : null;
+}
+
 // A collision that lost a member has improved. A new member in an old group
 // is still a regression. Check whole groups, never just the changed filenames.
-function remaining(current, prior) {
+function remaining(current, prior, roots) {
+  // Child keys start with '/', which cannot occur at the start of a valid
+  // wrapper. Do not prepend a potentially very long previous root to each key.
+  const key = (path, root) => root && path.length > root.length && path.startsWith(root)
+    ? path.slice(root.length - 1) : path;
   const index = new Map();
   for (const issue of prior) {
     const id = issue.rule + '\0' + issue.platforms.join(',');
     if (!index.has(id)) index.set(id, new Map());
-    for (const path of issue.paths) index.get(id).set(path, issue);
+    for (const path of issue.paths) index.get(id).set(key(path, roots?.before), issue);
   }
   return current.filter(item => {
     const table = index.get(item.rule + '\0' + item.platforms.join(','));
-    const old = table?.get(item.paths[0]);
-    return !old || (item.copies ?? 1) > (old.copies ?? 1) || !item.paths.every(path => table.get(path) === old);
+    const old = table?.get(key(item.paths[0], roots?.after));
+    return !old || (item.copies ?? 1) > (old.copies ?? 1) || !item.paths.every(path => table.get(key(path, roots?.after)) === old);
   });
 }
 
-export function compare(report, base) {
+export function compare(report, base, roots = null) {
   if (report.prefix !== base.prefix) throw new Error('Use the same prefix for both trees.');
-  const findings = remaining(report.findings, base.findings);
+  const findings = remaining(report.findings, base.findings, roots);
   return {
     ...report, findings,
     summary: { ...report.summary, ...countFindings(findings) },
     comparison: { ignored: report.findings.length - findings.length, baseEntries: base.summary.entries,
-      priorErrors: base.summary.errors, priorWarnings: base.summary.warnings }
+      priorErrors: base.summary.errors, priorWarnings: base.summary.warnings,
+      ...(roots ? { alignedRoots: roots } : {}), ...(base.zip ? { baseZip: base.zip } : {}) }
   };
 }
 

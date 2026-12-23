@@ -1,9 +1,9 @@
-import { audit, parseList, rehearse } from '../src/audit.mjs';
+import { audit, compare, parseList, rehearse, wrapperPair } from '../src/audit.mjs';
 import { LIMITS, problem } from '../src/rules.mjs';
 import { readZip } from '../src/zip.mjs';
 
 let initialPaths = [], currentPaths = [], plan = [], zipInfo;
-let zipBlob, activeEncoding, activePrefix;
+let zipBlob, activeEncoding, activePrefix, baseline, aligned = false;
 const maxHistory = 60;
 
 async function loadSource(source, encoding) {
@@ -25,8 +25,15 @@ async function loadSource(source, encoding) {
   return { paths: parseList(source.text) };
 }
 
+async function readEarlier(source, encoding) {
+  const input = await loadSource(source, encoding);
+  if (!input.paths.length) throw problem('Choose a non-empty earlier version.', '旧版清单为空，请重新选择。');
+  return { ...input, name: source.file?.name };
+}
+
 async function respond(data) {
   let next = currentPaths, nextPlan = plan, loaded;
+  let earlier = baseline, align = aligned;
   const prefix = data.prefix ?? activePrefix;
   const encoding = data.encoding ?? activeEncoding;
   if (data.type === 'load') {
@@ -34,6 +41,13 @@ async function respond(data) {
     next = loaded.paths;
     nextPlan = [];
     if (!next.length) throw problem('No entries found. Choose a non-empty source.', '没有可检查的路径，请换一份文件或清单。');
+    earlier = data.earlier ? await readEarlier(data.earlier, encoding) : undefined;
+    align = Boolean(data.align);
+  } else if (data.type === 'baseline') {
+    earlier = data.source ? await readEarlier(data.source, encoding) : undefined;
+    align = false;
+  } else if (data.type === 'align') {
+    align = Boolean(data.enabled);
   } else if (data.type === 'rename') {
     if (plan.length >= maxHistory) throw problem('Export this plan before starting another batch (60 steps).', '已试改 60 步，请先导出方案，再开始下一批。');
     const result = rehearse(next, data.from, data.name);
@@ -46,12 +60,26 @@ async function respond(data) {
       next = next.map(path => (step.from.endsWith('/') ? path.startsWith(step.from) : path === step.from)
         ? step.to + path.slice(step.from.length) : path);
     }
-  } else if (data.type === 'settings' && zipBlob && encoding !== activeEncoding) {
-    if (plan.length) throw problem('Reset the rename plan before changing the ZIP encoding.', '请先撤销试改，再更换 ZIP 编码。');
-    loaded = await loadSource({ kind: 'zip', file: zipBlob }, encoding);
-    next = loaded.paths;
+  } else if (data.type === 'settings' && encoding !== activeEncoding) {
+    if (zipBlob) {
+      if (plan.length) throw problem('Reset the rename plan before changing the ZIP encoding.', '请先撤销试改，再更换 ZIP 编码。');
+      loaded = await loadSource({ kind: 'zip', file: zipBlob }, encoding);
+      next = loaded.paths;
+    }
+    if (earlier?.file) earlier = await readEarlier({ kind: 'zip', file: earlier.file }, encoding);
   }
-  const report = audit(next, { prefix });
+  // Commit both snapshots together, only after every read and audit has succeeded.
+  let report = audit(next, { prefix });
+  let roots = null;
+  if (earlier) {
+    if (earlier.report?.prefix !== prefix) {
+      const base = audit(earlier.paths, { prefix });
+      if (earlier.info) base.zip = earlier.info;
+      earlier = { ...earlier, report: base };
+    }
+    roots = wrapperPair(next, earlier.paths);
+    report = compare(report, earlier.report, align ? roots : null);
+  }
   if (loaded) {
     initialPaths = next;
     zipInfo = loaded.info;
@@ -59,11 +87,13 @@ async function respond(data) {
   }
   currentPaths = next;
   plan = nextPlan;
+  baseline = earlier;
+  aligned = Boolean(align && roots);
   activeEncoding = encoding;
   activePrefix = prefix;
   if (zipInfo) report.zip = zipInfo;
   if (plan.length) report.plan = plan;
-  self.postMessage({ type: data.type, report, paths: next, encoding });
+  self.postMessage({ type: data.type, report, paths: next, encoding, roots, earlierName: earlier?.name });
 }
 
 self.onmessage = event => respond(event.data).catch(error => {

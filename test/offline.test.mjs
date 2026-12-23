@@ -52,6 +52,45 @@ test('the embedded sample can be rehearsed to zero, exported, undone and reset',
   assert.equal(undone.report.plan.length, 4);
   assert.deepEqual((await send({ type: 'reset' })).report, original);
 });
+
+test('release comparison demo uses the real worker and never conceals earlier problems in full mode', async () => {
+  const send = createWorker();
+  const values = html.match(/const demoBefore = (.*?), demoAfter = (.*?);/u);
+  const source = { kind: 'sample', text: JSON.parse(values[2]) };
+  const earlier = { kind: 'sample', text: JSON.parse(values[1]) };
+  const demo = await send({ type: 'load', ...settings, source, earlier, align: true });
+  assert.equal(demo.report.comparison.ignored, 1);
+  assert.equal(demo.report.findings.length, 1);
+  assert.deepEqual(demo.report.findings[0].paths, ['bundle-1.1/docs/Guide.md', 'bundle-1.1/docs/guide.md']);
+  assert.equal((await send({ type: 'align', enabled: false })).report.summary.errors, 2);
+  assert.equal((await send({ type: 'align', enabled: true })).report.summary.errors, 1);
+  const rename = await send({ type: 'rename', from: demo.report.findings[0].paths[0], name: 'Guide-2.md' });
+  assert.equal(rename.report.findings.length, 0);
+  assert.equal(rename.report.comparison.ignored, 1);
+  assert.match(markdown(rename.report), /No new findings/u);
+  const all = await send({ type: 'baseline', source: null });
+  assert.equal(all.report.comparison, undefined);
+  assert.equal(all.report.plan.length, 1);
+  assert.equal(all.report.findings[0].rule, 'WIN_DEVICE');
+  assert.equal((await send({ type: 'undo' })).report.summary.errors, 2);
+});
+
+test('a failed replacement keeps the original baseline and settings recheck both lists', async () => {
+  const send = createWorker();
+  await send({ type: 'load', ...settings, source: { kind: 'paste', text: 'a/aux/x\na/longer-name' } });
+  const file = new Blob(['a/aux/x\na/longer-name']);
+  const before = await send({ type: 'baseline', source: { kind: 'list', file } });
+  assert.equal(before.report.comparison.ignored, 1);
+  for (const source of [{ kind: 'list', file: new Blob([]) }, { kind: 'zip', file: new Blob(['invalid']) }]) {
+    assert.equal((await send({ type: 'baseline', source })).type, 'error');
+  }
+  const changed = await send({ type: 'settings', prefix: 254 });
+  assert.equal(changed.report.comparison.ignored, 3);
+  assert.equal(changed.report.findings.length, 0);
+  const other = await send({ type: 'load', ...settings, source: { kind: 'paste', text: 'b/aux/x' } });
+  assert.equal(other.report.comparison, undefined);
+  assert.equal(other.report.findings.length, 1);
+});
 test('failed operations do not replace the last good preview', async () => {
   const send = createWorker();
   const entries = ['a/a', 'a/b'];
@@ -93,6 +132,13 @@ test('the shipped worker reads a ZIP via the file interface and preserves state 
   const result = await send({ type: 'load', ...settings, source });
   assert.equal(result.report.findings[0].rule, 'WIN_DEVICE');
   assert.deepEqual(result.paths, ['AUX']);
+  const pair = await send({ type: 'baseline', source });
+  assert.equal(pair.report.comparison.ignored, 1);
+  assert.equal(pair.report.findings.length, 0);
+  assert.deepEqual(pair.report.comparison.baseZip, result.report.zip);
+  const redecoded = await send({ type: 'settings', encoding: 'gb18030', prefix: 32 });
+  assert.equal(redecoded.report.comparison.ignored, 1);
+  assert.equal((await send({ type: 'baseline', source: null })).report.findings[0].rule, 'WIN_DEVICE');
   const changed = await send({ type: 'rename', from: 'AUX', name: 'assets' });
   assert.equal(changed.report.findings.length, 0);
   assert.equal((await send({ type: 'settings', encoding: 'cp437', prefix: 32 })).type, 'error');

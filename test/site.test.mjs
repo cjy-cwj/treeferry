@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Script } from 'node:vm';
+import { readFile } from 'node:fs/promises';
+import { siteFiles } from '../scripts/site.mjs';
+import { runDemo, demos } from '../site/demos.mjs';
+
+test('each public example demonstrates one real finding and a working rename', () => {
+  for (const key of Object.keys(demos)) {
+    const initial = runDemo(key);
+    assert.deepEqual(initial.report.findings.map(f => f.rule), [initial.item.rule]);
+    assert.equal(runDemo(key, true).report.findings.length, 0);
+    assert.deepEqual(runDemo(key), initial);
+  }
+  for (const key of ['constructor', '__proto__', 'not-a-file', '']) assert.equal(runDemo(key).item, demos.case);
+});
+
+test('the two public pages link to one self-contained artifact with no third-party resources', async () => {
+  const files = await siteFiles();
+  const site = 'https://cjy-cwj.github.io/treeferry/';
+  const offline = await readFile(new URL('../TreeFerry.html', import.meta.url), 'utf8');
+  assert.equal(files.get('TreeFerry.html'), offline.replaceAll('\r\n', '\n'));
+  new Script(files.get('landing.js'));
+  assert.doesNotMatch(files.get('landing.js'), /fetch\(|XMLHttpRequest|sendBeacon|localStorage|\.innerHTML\s*=/u);
+  for (const [page, lang] of [['index.html', 'en'], ['zh/index.html', 'zh']]) {
+    const html = files.get(page);
+    assert.doesNotMatch(html, /\{\{|\}\}/u);
+    assert.ok(html.includes("connect-src 'none'"));
+    assert.ok(html.includes('TreeFerry.html#' + lang + '-demo'));
+    for (const [, attr, value] of html.matchAll(/(href|src)="([^"]+)"/gu)) {
+      const url = new URL(value, site + page);
+      if (attr === 'src') assert.ok(url.href.startsWith(site));
+      if (!url.href.startsWith(site)) {
+        assert.ok(url.href.startsWith('https://github.com/cjy-cwj/treeferry'));
+        continue;
+      }
+      const asset = url.pathname.slice('/treeferry/'.length).replace(/(^|\/)$/u, '$1index.html');
+      assert.ok(files.has(asset), 'missing ' + asset);
+    }
+    const image = files.get('preview-' + lang + '.png');
+    assert.deepEqual([image.readUInt32BE(16), image.readUInt32BE(20)], [1280, 640]);
+    assert.ok(image.length < 1_000_000);
+  }
+});

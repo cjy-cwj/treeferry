@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Check Git and ZIP file names locally. Compare two releases and preview renames without extracting archives. 本机检查与对比两版 ZIP 文件名。">
   <title>TreeFerry · 跨平台文件名检查</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23075249' width='32' height='32' rx='8'/%3E%3Cpath d='M7 17 L16 6 V17 M19 10 L25 17 H19 M5 20 H27 L23 25 H9 Z' fill='%23ffda8b'/%3E%3C/svg%3E">
   <style>@@STYLE@@</style>
@@ -29,6 +31,7 @@
   <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h11c4 0 6 3 6 6v2"/></symbol>
   <symbol id="i-sample" viewBox="0 0 24 24"><path d="M4 5v12a2 2 0 0 0 2 2h5M4 10h7"/><rect x="12" y="6" width="8" height="7" rx="1.5"/><rect x="12" y="16" width="8" height="6" rx="1.5"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><path d="M3 7h17m-4-4 4 4-4 4m5 6H4m4-4-4 4 4 4"/></symbol>
 </svg>
 <header>
   <div class="wrap topbar">
@@ -89,6 +92,10 @@
       <button class="quiet" id="initialSettings"><svg class="icon"><use href="#i-tune"/></svg><span data-i="settings"></span></button>
       <span id="settingSummary"></span>
     </div>
+    <div class="compareStart">
+      <div><h3 data-i="compareHead"></h3><p data-i="compareHelp"></p></div>
+      <button class="outline small" id="compareSample"><svg class="icon"><use href="#i-compare"/></svg><span data-i="compareSample"></span></button>
+    </div>
   </section>
   <section id="workspace" hidden>
     <div class="source">
@@ -97,11 +104,14 @@
         <h1 id="fileTitle" tabindex="-1"></h1>
       </div>
       <div class="tools">
+        <button id="compare" class="small outline"><svg class="icon"><use href="#i-compare"/></svg><span data-i="compare"></span></button>
+        <input type="file" id="earlierPicker" accept=".zip,.txt,.lst,.paths,.list,.nul,.jar,.whl" hidden>
         <button id="resultSettings" class="small outline"><svg class="icon"><use href="#i-tune"/></svg><span data-i="settings"></span></button>
         <button id="download" class="small primary"><svg class="icon"><use href="#i-export"/></svg><span data-i="download"></span></button>
       </div>
     </div>
     <div id="summary"></div>
+    <div id="comparison" role="status" hidden></div>
     <div id="notices" role="status" hidden></div>
     <div class="plan" id="history" hidden>
       <button id="viewPlan" class="quiet"></button>
@@ -122,7 +132,15 @@
     <div class="under"><span id="rootBudget"></span><span data-i="simulation"></span></div>
   </section>
 </main>
-<footer class="wrap"><span>TreeFerry <span aria-hidden="true">/</span> MIT</span><span data-i="footer"></span></footer>
+<footer class="wrap">
+  <span>TreeFerry <span aria-hidden="true">/</span> MIT</span>
+  <span data-i="footer"></span>
+  <nav>
+    <a href="https://github.com/cjy-cwj/treeferry" target="_blank" rel="noreferrer">GitHub</a>
+    <a href="https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md" target="_blank" rel="noreferrer" data-i="feedback"></a>
+    <a href="https://github.com/cjy-cwj/treeferry/releases/latest/download/TreeFerry.html" rel="noreferrer" data-i="getOffline" id="getOffline"></a>
+  </nav>
+</footer>
 <dialog id="modal" aria-labelledby="modalTitle">
   <div class="modal-head"><h2 id="modalTitle"></h2><button class="quiet close" id="close"><svg class="icon"><use href="#i-close"/></svg></button></div>
   <div id="modalBody"></div>
@@ -132,6 +150,7 @@
 <script type="text/plain" id="worker-src">@@WORKER@@</script>
 <script type="module">
 const exampleList = @@SAMPLE@@;
+const demoBefore = @@BEFORE@@, demoAfter = @@AFTER@@;
 @@APP@@
 </script>
 </body>

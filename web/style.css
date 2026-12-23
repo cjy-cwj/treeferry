@@ -61,6 +61,19 @@ h3 {font-size:16px; line-height:1.5}
 footer {min-height:60px; font-size:12px; color:var(--sub); border-top:1px solid var(--line); gap:12px}
 footer span:first-child {font:12px var(--mono)}
 footer span span {color:#829991}
+footer nav {display:flex; gap:15px; flex-wrap:wrap}
+footer a {color:var(--green); text-underline-offset:3px}
+.compareStart,.compareRow {display:flex; align-items:center; justify-content:space-between; gap:8px 16px; flex-wrap:wrap}
+.compareStart {margin-top:22px; border-top:1px solid var(--line); padding-top:22px}
+.compareStart p {font-size:14px; color:var(--sub); margin-top:4px}
+#comparison {padding:10px 16px 13px; background:#ecf5f0; color:#204e43; border:1px solid #cee3d9; border-radius:12px; margin-bottom:14px; font-size:14px; overflow-wrap:anywhere}
+.compareRow>div {min-width:0; flex:1 1 240px}
+.compareRow strong {margin-right:14px}
+.compareRow button {color:var(--green); text-decoration:underline; text-underline-offset:3px}
+#comparison code {font-size:13px; unicode-bidi:isolate; white-space:pre-wrap}
+#comparison label {display:flex; align-items:center; gap:5px 9px; flex-wrap:wrap; width:fit-content; cursor:pointer; margin-top:4px}
+#comparison input {margin:0; accent-color:var(--accent); width:17px; height:17px}
+#comparison p {margin-top:6px}
 #workspace {margin:34px auto 42px}
 .source {gap:15px; flex-wrap:wrap}
 .sourceName {min-width:0; gap:16px; flex:1}
@@ -185,7 +198,17 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
   footer span:first-child {font-size:11px}
   #workspace {margin-top:21px}
   .sourceName {flex-basis:100%; gap:10px}
-  .source .tools {width:100%; justify-content:space-between}
+  .source .tools {width:100%; justify-content:space-between; flex-wrap:wrap; gap:6px}
+  .source .tools .small {font-size:13px; gap:5px; padding:9px 8px}
+  .source .tools .icon {width:16px; height:16px}
+  #comparison {padding:10px 12px; font-size:13px}
+  .compareRow strong {display:block; margin-bottom:3px}
+  .compareRow {gap:3px 5px}
+  .compareRow>div {flex-basis:175px}
+  #comparison label {border-top:1px solid #d1e2db; padding-top:9px; margin-top:9px}
+  .compareStart {margin-top:15px; padding-top:16px; gap:12px}
+  .compareStart p {font-size:13px}
+  footer nav {flex-basis:100%; margin-top:5px; font-size:13px}
   #summary {margin:17px 0}
   .metric {gap:5px; padding:0 12px; font-size:13px}
   .metric b {font-size:22px}
@@ -210,6 +233,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
   .topbar .quiet span {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
   .metric {padding-inline:7px; font-size:12px}
   .metric b {font-size:19px}
+  .source .tools .icon {display:none}
   #help {min-width:32px}
 }
 @media(prefers-reduced-motion:reduce) {

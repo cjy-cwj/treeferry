@@ -11,8 +11,8 @@
   "exports": { ".": "./src/audit.mjs", "./zip": "./src/zip.mjs", "./report": "./src/report.mjs" },
   "scripts": {
     "test": "node --test",
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs && node scripts/build-skill.mjs",
     "site": "node scripts/site.mjs",
-    "check": "node scripts/build.mjs --check && node --test && node bin/treeferry.mjs --staged --fail-on warning"
+    "check": "node scripts/build.mjs --check && node scripts/build-skill.mjs --check && node --test && node bin/treeferry.mjs --staged --fail-on warning"
   }
 }

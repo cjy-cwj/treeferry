@@ -2,6 +2,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { VERSION } from '../src/rules.mjs';
 import { pack, read, root } from './pack.mjs';
+import { checkSkill, skillSources } from './build-skill.mjs';
+import { archive } from './skill-archive.mjs';
 
 const base = 'https://cjy-cwj.github.io/treeferry/';
 const repo = 'https://github.com/cjy-cwj/treeferry';
@@ -9,12 +11,17 @@ const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').rep
 
 // Use an allowlist: never copy the working directory, reports or local archives.
 export async function siteFiles() {
+  await checkSkill();
+  const standalone = new Map();
+  for (const [name, data] of await skillSources()) standalone.set('treeferry/' + name, data);
+  for (const name of ['SKILL.md', 'agents/openai.yaml']) standalone.set('treeferry/' + name, await read('skills/treeferry/' + name));
   const template = await read('site/index.html');
   const translations = JSON.parse(await read('site/content.json'));
   const js = await pack(['src/rules.mjs', 'src/audit.mjs', 'site/demos.mjs', 'site/landing.mjs']);
   const files = new Map([
     ['.nojekyll', ''],
     ['TreeFerry.html', await read('TreeFerry.html')],
+    ['treeferry-skill.zip', archive(standalone)],
     ['LICENSE', await read('LICENSE')],
     ['landing.css', await read('site/landing.css')],
     ['landing.js', "(() => {\n'use strict';\n" + js + '})();\n'],

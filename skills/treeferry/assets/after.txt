@@ -1,0 +1,4 @@
+bundle-1.1/README.md
+bundle-1.1/docs/guide.md
+bundle-1.1/assets/aux/icon.svg
+bundle-1.1/docs/Guide.md

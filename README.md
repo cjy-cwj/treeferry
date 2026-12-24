@@ -8,6 +8,18 @@ Find file names that can break a Windows checkout, merge on macOS or exceed a co
 
 [Release notes](CHANGELOG.md) · [Rules and limits](docs/rules.md) · [Two historical fixes](docs/cases.md) · [Report a mismatch](https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md)
 
+## Use the standalone skill
+
+[Download the skill](https://cjy-cwj.github.io/treeferry/treeferry-skill.zip) · [Inspect the instructions](skills/treeferry/SKILL.md)
+
+Extract the `treeferry` folder under your project's `.agents/skills/`. Keep `SKILL.md` and the adjacent `scripts/` folder together. Start a new session. The helper uses Node.js 22+ and needs no package install or project clone.
+
+- In Codex CLI, try `$treeferry Compare the index to HEAD. Only report new filename issues.`
+- In DeepSeek Harness or Antigravity, try `/treeferry Check release.zip for Windows filename conflicts without making changes.`
+- To try the bundled example, ask the agent to compare the two included lists. Expect one new collision and one skipped finding.
+
+The script only inspects names. Consider the sensitivity of paths before sharing a report with a model.
+
 ## Try two paths
 
 Open the [reserved folder example](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-device). Preview a rename from `assets/aux/` to `auxiliary`. **View proposal** shows that the change affects both entries. Choose **Undo** to restore the example.

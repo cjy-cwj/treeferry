@@ -8,6 +8,18 @@
 
 [版本说明](CHANGELOG.md) · [规则与限制](docs/rules.md) · [复现真实案例](docs/cases.md) · [反馈误报或漏报](https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md)
 
+## 在 AI 工具里检查
+
+[下载独立 Skill](https://cjy-cwj.github.io/treeferry/treeferry-skill.zip) · [查看说明和脚本](skills/treeferry/SKILL.md)
+
+把 ZIP 里的 `treeferry` 文件夹放到项目根目录的 `.agents/skills/` 中。确认 `.agents/skills/treeferry/SKILL.md` 与 `scripts/` 在同一目录，重新打开项目会话。脚本需要 Node.js 22 或以上版本，无需下载整个仓库。
+
+- Codex CLI 可以输入 `$treeferry 对比暂存区和 HEAD，只列出新增的跨平台文件名冲突。`
+- DeepSeek Harness 和 Antigravity 可以输入 `/treeferry 检查 release.zip，列出在 Windows 上无法创建的名称，先不改文件。`
+- 初次试用可以让助手「运行 Skill 自带的两版清单，说明新增和原有的问题」。示例会得到 1 项新增冲突，忽略 1 项原有问题。
+
+脚本只读名称。向 AI 提供报告前请先确认其中没有敏感路径。
+
 ## 用两条路径试一次
 
 打开[保留名示例](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-device)，把 `assets/aux/` 试改成 `auxiliary`。点“查看 1 步试改方案”，可以看到这个目录下的两条路径一起变了。点“撤销一步”可还原。

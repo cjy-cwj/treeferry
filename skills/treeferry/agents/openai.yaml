@@ -1,0 +1,4 @@
+interface:
+  display_name: "TreeFerry"
+  short_description: "Check Git or ZIP paths for cross-platform collisions"
+  default_prompt: "Use $treeferry to report new filename conflicts in my staged changes without modifying files."

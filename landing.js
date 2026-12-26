@@ -2,7 +2,7 @@
 'use strict';
 // src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -300,7 +300,7 @@ function cutName(name, limit) {
   return out;
 }
 
-function suggestName(path, rule) {
+function suggestName(path, rule, entries = []) {
   const input = baseName(path);
   let name = winTrim(input.normalize('NFC').replace(/[<>:"\\|?*\x00-\x1f]/gu, '-'));
   if (name.toLowerCase() === 'aux' && path.endsWith('/')) name = 'auxiliary';
@@ -314,8 +314,23 @@ function suggestName(path, rule) {
     const shortened = cutName(stem, 30);
     return (shortened.length < stem.length ? shortened : [...stem].slice(0, Math.max(1, Math.floor([...stem].length / 2))).join('')) + ext;
   }
-  const suffix = name === input || /CLASH|ALIAS|_DIR/u.test(rule) ? '-2' : '';
-  return cutName(stem, 180) + suffix + ext;
+  const needsSuffix = name === input || /CLASH|ALIAS|_DIR/u.test(rule);
+  const short = cutName(stem, 180);
+  const parent = bare(path).slice(0, -input.length);
+  const used = new Set();
+  // An inferred folder can occupy a proposed name even without a ZIP entry
+  // for the directory. Inspect siblings once before trying numbered suffixes.
+  const key = value => winTrim(value).toLowerCase().normalize('NFC');
+  for (const other of entries) {
+    if (!other.startsWith(parent)) continue;
+    const slash = other.indexOf('/', parent.length);
+    const sibling = other.slice(parent.length, slash < 0 ? other.length : slash);
+    if (sibling !== input) used.add(key(sibling));
+  }
+  if (!needsSuffix && !used.has(key(short + ext))) return short + ext;
+  let number = 2;
+  while (used.has(key(short + '-' + number + ext))) number++;
+  return short + '-' + number + ext;
 }
 
 // Only return a hypothetical list. No filesystem operations exist in this module.
@@ -369,6 +384,12 @@ const demos = {
     part: ['aux', 'aux'], platform: 'Windows', rule: 'WIN_DEVICE',
     status: ['目录名被系统保留', 'Reserved folder name'],
     diagnosis: ['Windows 把 AUX 当作设备名。把目录试改为 auxiliary，下面的两条路径都会更新。', 'AUX names a Windows device. Preview a folder rename to update both child paths.']
+  },
+  time: {
+    entries: ['截图 14:30.png', '截图 14-30.png'], from: '截图 14:30.png', name: '截图 14-30-2.png',
+    part: [':', '-'], platform: 'Windows', rule: 'WIN_CHAR',
+    status: ['时间里的冒号', 'Colon in a timestamp'],
+    diagnosis: ['Windows 文件名不能含半角冒号。换成短横线又会重名，加上 -2 就能保留两张图。', 'Windows filenames cannot contain a colon. A dash alone would reuse the second name. Add -2 to keep both screenshots.']
   },
   unicode: {
     entries: ['img/Caf\u00e9.svg', 'img/Cafe\u0301.svg'], from: 'img/Cafe\u0301.svg', name: 'Cafe-alt.svg',

@@ -99,6 +99,7 @@ footer a {color:var(--green); text-underline-offset:3px}
 .metric.warning b,.warning {color:var(--orange)}
 #notices,.plan {padding:12px 16px; border-radius:11px; margin:0 0 15px; font-size:14px}
 #notices {background:#fff3d9; color:#704613}
+#notices .quiet {color:var(--green); font-weight:650; text-decoration:underline; text-underline-offset:3px}
 .plan {color:var(--green); background:#e4f3ea; flex-wrap:wrap; gap:2px; padding:6px 10px}
 .plan button {color:var(--green)}
 .plan .tools {gap:2px}
@@ -123,6 +124,7 @@ footer a {color:var(--green); text-underline-offset:3px}
 .row strong {display:block; font-weight:620; line-height:1.5}
 .row code {display:block; text-overflow:ellipsis; overflow:hidden; font-size:12.5px; line-height:1.6; font-weight:normal; white-space:nowrap; color:#4a675c; margin-top:3px}
 .row.plain code {font-size:13px; color:var(--ink); margin-top:0; direction:rtl; text-align:left}
+.row code bdi {white-space:pre}
 code,textarea {font-family:var(--mono)}
 #pager {border-top:1px solid var(--line); padding:8px 12px; color:var(--sub); font-size:13px}
 #detail {padding:clamp(22px,3vw,34px); min-height:460px; min-width:0; overflow-wrap:anywhere; scroll-margin-top:10px}
@@ -276,7 +278,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 </svg>
 <header>
   <div class="wrap topbar">
-    <div class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>TreeFerry <span>v0.2.1</span></div>
+    <div class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>TreeFerry <span>v0.3.0</span></div>
     <div class="tools">
       <span class="private"><svg class="icon"><use href="#i-lock"/></svg><span data-i="offline"></span></span>
       <button class="quiet" id="help"><svg class="icon"><use href="#i-help"/></svg><span data-i="help"></span></button>
@@ -337,6 +339,10 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
       <div><h3 data-i="compareHead"></h3><p data-i="compareHelp"></p></div>
       <button class="outline small" id="compareSample"><svg class="icon"><use href="#i-compare"/></svg><span data-i="compareSample"></span></button>
     </div>
+    <div class="compareStart">
+      <div><h3 data-i="encodingHead"></h3><p data-i="encodingHelp"></p></div>
+      <button class="outline small" id="encodingSample"><svg class="icon"><use href="#i-file"/></svg><span data-i="encodingSample"></span></button>
+    </div>
   </section>
   <section id="workspace" hidden>
     <div class="source">
@@ -390,7 +396,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <script type="text/plain" id="worker-src">// src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -688,7 +694,7 @@ function cutName(name, limit) {
   return out;
 }
 
-function suggestName(path, rule) {
+function suggestName(path, rule, entries = []) {
   const input = baseName(path);
   let name = winTrim(input.normalize('NFC').replace(/[<>:"\\|?*\x00-\x1f]/gu, '-'));
   if (name.toLowerCase() === 'aux' && path.endsWith('/')) name = 'auxiliary';
@@ -702,8 +708,23 @@ function suggestName(path, rule) {
     const shortened = cutName(stem, 30);
     return (shortened.length < stem.length ? shortened : [...stem].slice(0, Math.max(1, Math.floor([...stem].length / 2))).join('')) + ext;
   }
-  const suffix = name === input || /CLASH|ALIAS|_DIR/u.test(rule) ? '-2' : '';
-  return cutName(stem, 180) + suffix + ext;
+  const needsSuffix = name === input || /CLASH|ALIAS|_DIR/u.test(rule);
+  const short = cutName(stem, 180);
+  const parent = bare(path).slice(0, -input.length);
+  const used = new Set();
+  // An inferred folder can occupy a proposed name even without a ZIP entry
+  // for the directory. Inspect siblings once before trying numbered suffixes.
+  const key = value => winTrim(value).toLowerCase().normalize('NFC');
+  for (const other of entries) {
+    if (!other.startsWith(parent)) continue;
+    const slash = other.indexOf('/', parent.length);
+    const sibling = other.slice(parent.length, slash < 0 ? other.length : slash);
+    if (sibling !== input) used.add(key(sibling));
+  }
+  if (!needsSuffix && !used.has(key(short + ext))) return short + ext;
+  let number = 2;
+  while (used.has(key(short + '-' + number + ext))) number++;
+  return short + '-' + number + ext;
 }
 
 // Only return a hypothetical list. No filesystem operations exist in this module.
@@ -993,11 +1014,12 @@ self.onmessage = event => respond(event.data).catch(error => {
 </script>
 <script type="module">
 const exampleList = "README.md\ndocs/specifications/archive/APR-SPEC.md\ndocs/specifications/archive/apr-spec.md\npython/xnvme-core/aux/patch_ctypes_bindings.py\nassets/Café.svg\nassets/Café.svg\nTests/setup.js\ntests/rules.js\nrelease/plan?.txt\nsrc/index.js\n";
+const encodingBytes = [80,75,3,4,20,0,0,0,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0,0,214,208,206,196,46,116,120,116,80,75,3,4,20,0,0,8,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,10,0,0,0,231,155,174,229,189,149,46,116,120,116,80,75,1,2,20,0,20,0,0,0,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,214,208,206,196,46,116,120,116,80,75,1,2,20,0,20,0,0,8,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,10,0,0,0,0,0,0,0,0,0,0,0,0,0,38,0,0,0,231,155,174,229,189,149,46,116,120,116,80,75,5,6,0,0,0,0,2,0,2,0,110,0,0,0,78,0,0,0,0,0];
 const demoBefore = "bundle-1.0/README.md\nbundle-1.0/docs/guide.md\nbundle-1.0/assets/aux/icon.svg\n", demoAfter = "bundle-1.1/README.md\nbundle-1.1/docs/guide.md\nbundle-1.1/assets/aux/icon.svg\nbundle-1.1/docs/Guide.md\n";
-const lessons = {"case":"docs/guide.md\ndocs/Guide.md","device":"assets/aux/icon.svg\nassets/aux/font.otf","unicode":"img/Café.svg\nimg/Café.svg"};
+const lessons = {"case":"docs/guide.md\ndocs/Guide.md","device":"assets/aux/icon.svg\nassets/aux/font.otf","time":"截图 14:30.png\n截图 14-30.png","unicode":"img/Café.svg\nimg/Café.svg"};
 // src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -1295,7 +1317,7 @@ function cutName(name, limit) {
   return out;
 }
 
-function suggestName(path, rule) {
+function suggestName(path, rule, entries = []) {
   const input = baseName(path);
   let name = winTrim(input.normalize('NFC').replace(/[<>:"\\|?*\x00-\x1f]/gu, '-'));
   if (name.toLowerCase() === 'aux' && path.endsWith('/')) name = 'auxiliary';
@@ -1309,8 +1331,23 @@ function suggestName(path, rule) {
     const shortened = cutName(stem, 30);
     return (shortened.length < stem.length ? shortened : [...stem].slice(0, Math.max(1, Math.floor([...stem].length / 2))).join('')) + ext;
   }
-  const suffix = name === input || /CLASH|ALIAS|_DIR/u.test(rule) ? '-2' : '';
-  return cutName(stem, 180) + suffix + ext;
+  const needsSuffix = name === input || /CLASH|ALIAS|_DIR/u.test(rule);
+  const short = cutName(stem, 180);
+  const parent = bare(path).slice(0, -input.length);
+  const used = new Set();
+  // An inferred folder can occupy a proposed name even without a ZIP entry
+  // for the directory. Inspect siblings once before trying numbered suffixes.
+  const key = value => winTrim(value).toLowerCase().normalize('NFC');
+  for (const other of entries) {
+    if (!other.startsWith(parent)) continue;
+    const slash = other.indexOf('/', parent.length);
+    const sibling = other.slice(parent.length, slash < 0 ? other.length : slash);
+    if (sibling !== input) used.add(key(sibling));
+  }
+  if (!needsSuffix && !used.has(key(short + ext))) return short + ext;
+  let number = 2;
+  while (used.has(key(short + '-' + number + ext))) number++;
+  return short + '-' + number + ext;
 }
 
 // Only return a hypothetical list. No filesystem operations exist in this module.
@@ -1517,11 +1554,23 @@ function exitStatus(report, failOn = 'error') {
 // the worker. Decomposition also lets a short query like "Cafe" find "Café".
 const searchKey = value => value.toLowerCase().normalize('NFD');
 
+// An encoding change can change the name, but not the entry's position in the
+// same ZIP. Translate a filtered row to its original index before re-decoding.
+function pathPosition(paths, query, selected) {
+  const term = searchKey(query.trim());
+  if (!term) return selected < paths.length ? selected : 0;
+  let seen = 0;
+  for (const [index, path] of paths.entries()) {
+    if (searchKey(path).includes(term) && seen++ === selected) return index;
+  }
+  return 0;
+}
+
 function exampleRoute(hash, samples) {
   const match = /^#(en|zh)(?:-([a-z]+))?$/u.exec(hash);
   if (!match) return null;
   const [, lang, key] = match;
-  if (key && key !== 'demo' && !Object.hasOwn(samples, key)) return null;
+  if (key && key !== 'demo' && key !== 'encoding' && !Object.hasOwn(samples, key)) return null;
   return { lang, key };
 }
 
@@ -1557,6 +1606,9 @@ const labels = {
   compareHead: ['只看新版多了哪些问题', 'What changed between releases?'],
   compareHelp: ['先打开新版 ZIP 或清单，再点「对比旧版」。也可以用两份内置清单试一遍。', 'Open the new ZIP or list first, then choose Compare. Or try two built-in lists.'],
   compareSample: ['试用版本对比', 'Try comparison'],
+  encodingHead: ['ZIP 里只有部分中文名乱码？', 'Only some ZIP names look wrong?'],
+  encodingHelp: ['用两条路径试试 GB18030。示例已内置，无需准备文件。', 'Try GB18030 on a built-in ZIP with two names. No file needed.'],
+  encodingSample: ['试读示例 ZIP', 'Try ZIP encoding'],
   compare: ['对比旧版', 'Compare'],
   feedback: ['反馈问题', 'Report an issue'],
   getOffline: ['下载离线版', 'Download offline'],
@@ -1723,6 +1775,7 @@ function setBusy(value) {
 }
 function home() {
   worker?.terminate();
+  if (activeSource?.previousOptions) options = activeSource.previousOptions;
   worker = pendingSource = activeSource = report = earlierName = roots = undefined;
   paths = []; filtered = [];
   setBusy(false);
@@ -1732,6 +1785,7 @@ function home() {
   if (location.protocol !== 'file:' && exampleRoute(location.hash, lessons)?.key) history.replaceState(null, '', '#' + lang);
   $('toast').hidden = true;
   for (const id of ['rows', 'detail', 'fileTitle', 'notices', 'modalBody', 'comparison']) $(id).replaceChildren();
+  translate();
   $('browse').focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -1754,20 +1808,27 @@ function send(data) {
         return errorBox(message[lang]);
       }
       const old = report?.findings.length;
+      const keepPath = message.type === 'settings' && tab === 'paths' && report?.zip
+        && options.encoding !== message.encoding;
+      const position = keepPath ? pathPosition(paths, $('search').value, selected) : 0;
       if (message.type === 'load') {
         activeSource = pendingSource; pendingSource = undefined;
-        $('search').value = ''; tab = 'all';
       }
       report = message.report; paths = message.paths;
       earlierName = message.earlierName; roots = message.roots;
       options = { prefix: report.prefix, encoding: message.encoding };
       $('workspace').hidden = false;
       $('welcome').hidden = true;
-      if (message.type !== 'load') {
-        $('search').value = ''; tab = 'all';
-      }
-      selected = page = 0;
+      $('search').value = '';
+      const showExample = activeSource.previousOptions && (message.type === 'load' || message.type === 'settings');
+      tab = keepPath || showExample ? 'paths' : 'all';
+      selected = position;
+      page = Math.floor(position / pageSize);
       translate();
+      if (keepPath) {
+        const row = $('rows').querySelector('[aria-current=true]');
+        if (row) $('rows').scrollTop = row.getBoundingClientRect().top - $('rows').getBoundingClientRect().top;
+      }
       if (message.type === 'rename') {
         const delta = old - report.findings.length;
         toast(tr('已试改，' + (delta >= 0 ? '减少 ' + delta : '新增 ' + (-delta)) + ' 项问题。原文件未变。',
@@ -1786,6 +1847,11 @@ function load(source, name, earlier) {
 }
 function tryComparison() {
   load({ kind: 'sample', text: demoAfter }, 'after.txt', { kind: 'sample', text: demoBefore });
+}
+function tryEncoding() {
+  const file = new Blob([new Uint8Array(encodingBytes)], { type: 'application/zip' });
+  pendingSource = { kind: 'zip', name: 'treeferry-encoding.zip', previousOptions: options };
+  send({ type: 'load', source: { kind: 'zip', file }, prefix: 32, encoding: 'auto' });
 }
 function chooseFile(file, earlier = false) {
   if (!file) return;
@@ -1844,6 +1910,16 @@ function render() {
     : zipNote(report.zip, lang);
   $('notices').textContent = notice;
   $('notices').hidden = !notice;
+  if (source.previousOptions && !report.plan?.length && !report.comparison) {
+    const decoded = options.encoding === 'gb18030';
+    const tip = decoded
+      ? tr('第一行读作「中文.txt」。第二行标记了 UTF-8，仍是「目录.txt」。', 'The first name now reads 中文.txt. The second, 目录.txt, is marked UTF-8 and stays the same.')
+      : tr('第一行使用旧中文编码。试试 GB18030，观察两行文件名的变化。', 'The first name uses a legacy Chinese encoding. Try GB18030 and compare both names.');
+    const action = decoded ? tr('切回自动识别', 'Restore Auto') : tr('试读 GB18030', 'Try GB18030');
+    $('notices').replaceChildren(el('span', tip), button(action, () => {
+      send({ type: 'settings', prefix: options.prefix, encoding: decoded ? 'auto' : 'gb18030' });
+    }, 'quiet'));
+  }
   renderComparison();
   $('history').hidden = !report.plan?.length;
   if (report.plan) $('viewPlan').textContent = tr('查看 ' + report.plan.length + ' 步试改方案', 'View proposal (' + report.plan.length + ')');
@@ -1912,7 +1988,12 @@ function renderRows() {
     const path = plain ? item : item.paths[0];
     const extra = !plain && item.paths.length > 1 ? '  +' + (item.paths.length - 1) : '';
     const short = displayPath(path);
-    const code = el('code', (short.length > 47 ? '…' + short.slice(-46) : short) + extra);
+    const code = el('code');
+    // The plain row clips on the left. Isolate the actual name so that a
+    // leading digit or box-drawing character cannot move the extension.
+    const spelling = el('bdi', (short.length > 47 ? '…' + short.slice(-46) : short) + extra);
+    spelling.dir = 'ltr';
+    code.append(spelling);
     code.title = short;
     words.append(code);
     btn.setAttribute('aria-current', String(index === selected));
@@ -1955,7 +2036,7 @@ function renameControls(group, rule, hints = []) {
   const input = el('input', undefined, 'field');
   input.type = 'text'; input.id = 'proposal'; input.autocomplete = 'off'; input.spellcheck = false;
   function refresh() {
-    input.value = rule ? suggestName(target, rule) : filename(target);
+    input.value = rule ? suggestName(target, rule, paths) : filename(target);
     input.setAttribute('aria-label', tr('新名称', 'New name'));
   }
   if (group.length > 1) {
@@ -2064,6 +2145,7 @@ $('folderPicker').onchange = event => {
 $('paste').onclick = paste;
 $('sample').onclick = () => load({ kind: 'sample', text: exampleList });
 $('compareSample').onclick = tryComparison;
+$('encodingSample').onclick = tryEncoding;
 $('compare').onclick = () => $('earlierPicker').click();
 $('earlierPicker').onchange = event => {
   const file = event.target.files[0];
@@ -2092,9 +2174,32 @@ $('drop').ondrop = e => {
   }
   chooseFile(e.dataTransfer.files[0]);
 };
+function openExample(key) {
+  if (key === 'demo') tryComparison();
+  else if (key === 'encoding') tryEncoding();
+  else if (key) load({ kind: 'sample', text: lessons[key] });
+}
 translate();
-if (route?.key === 'demo') tryComparison();
-else if (route?.key) load({ kind: 'sample', text: lessons[route.key] });
+openExample(route?.key);
+
+// Pasting a second link in the same tab changes only its fragment. An example
+// may replace another example, never a person's inputs or unsaved proposals.
+if (location.protocol !== 'file:') window.addEventListener('hashchange', event => {
+  const hash = location.hash;
+  const next = exampleRoute(hash, lessons);
+  if (!next) return;
+  const ownInput = activeSource && activeSource.kind !== 'sample' && !activeSource.previousOptions;
+  if (ownInput || earlierName || report?.plan?.length || $('modal').open || $('help').disabled) {
+    const old = new URL(event.oldURL).hash;
+    history.replaceState(null, '', exampleRoute(old, lessons) ? old : '#' + lang);
+    toast(tr('已保留当前内容。请在新标签页打开示例。', 'Your work is still here. Open the example in a new tab.'));
+    return;
+  }
+  lang = next.lang;
+  home();
+  history.replaceState(null, '', hash);
+  openExample(next.key);
+});
 
 </script>
 </body>

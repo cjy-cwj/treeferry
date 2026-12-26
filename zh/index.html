@@ -55,6 +55,7 @@
           <div class="tabs" role="group" aria-label="试改名称">
             <button data-case="case" type="button" aria-pressed="true">大小写</button>
             <button data-case="device" type="button" aria-pressed="false">保留名</button>
+            <button data-case="time" type="button" aria-pressed="false">时间</button>
             <button data-case="unicode" type="button" aria-pressed="false">Unicode</button>
           </div>
           <div class="sample" aria-live="polite" aria-atomic="true">
@@ -104,11 +105,16 @@
         <h2>复现两个真实案例</h2>
         <p>xNVMe 项目用了 Windows 保留名作为目录名，aprender 的两份文档只差大小写。可以对照上游修复前后的文件清单，看看问题是怎么解决的。</p>
         <a class="inlineLink" href="https://github.com/cjy-cwj/treeferry/blob/main/docs/cases.md">查看版本与复现方法 ↗</a>
+        <div class="skillDownload">
+          <a class="inlineLink" href="../TreeFerry.html#zh-encoding">试试看，为什么只有一个文件名乱码？ →</a>
+          <p>用内置 ZIP 切换到 GB18030，看看哪个文件名会变，哪个会保留原来的 UTF-8 写法。</p>
+          <a class="inlineLink" href="../treeferry-encoding.zip" download>下载两条路径的示例 ZIP ↓</a>
+        </div>
       </div>
     </section>
   </main>
   <footer><div class="wrap foot">
-    <div>TreeFerry v0.2.1 · MIT</div><a href="https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md">反馈误报或漏报 ↗</a>
+    <div>TreeFerry v0.3.0 · MIT</div><a href="https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md">反馈误报或漏报 ↗</a>
     <p>仅检查路径名称。磁盘和解压软件的行为会有差异，结果无法判断压缩包能否安全解压。提交反馈前，请替换路径中的私人信息。</p>
   </div></footer>
 </body>

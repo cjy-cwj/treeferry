@@ -46,7 +46,7 @@ h1 em::after{position:absolute;content:"";height:.115em;width:82%;left:.06em;bot
 .folderTab span{display:block;height:100%;background:#ffca6a;border:1px solid #e8ad46;border-radius:18px}
 .folderTab .ear{width:39%;height:35px;position:absolute;left:0;top:-21px;clip-path:polygon(0 0,84% 0,100% 100%,0 100%);border-radius:16px 0 0;border-bottom:0}
 .panel{position:relative;padding:clamp(20px,2.5vw,33px);border:1px solid #ccd9d1;border-radius:22px;background:#fff;box-shadow:0 20px 42px #173b3010,0 3px 6px #173b3007}
-.tabs{display:flex;gap:5px;justify-content:space-between;padding:4px;background:#eff3ee;border-radius:11px}
+.tabs{display:flex;flex-wrap:wrap;gap:5px;justify-content:space-between;padding:4px;background:#eff3ee;border-radius:11px}
 .tabs button{flex:1 0 auto;font-size:14px;line-height:1.35;color:#4d655b;padding:10px 8px;border-radius:8px}
 .tabs button[aria-pressed=true]{background:white;color:var(--green);box-shadow:0 2px 5px #1b383312,0 0 0 1px #ceded266}
 #paths{margin:22px 0 20px;display:grid;gap:8px}
@@ -121,6 +121,7 @@ h2{font-size:clamp(26px,3vw,38px);line-height:1.25;letter-spacing:-.04em}
   .chHead{font-size:14px}.inlineLink{margin-top:14px}.bottom h2{font-size:24px}
 }
 @media(max-width:400px){
+  :lang(en) .tabs button{flex-basis:42%}
   .wrap{width:91%}.hero{padding-top:30px}.panel{padding:14px}.tabs button{font-size:12px;padding:9px 4px}
   .ctas{gap:9px 13px}.action{padding:14px 13px;gap:7px}.changes{padding:13px}
   .preview button{font-size:12px}.source{padding:5px 8px}.source span{margin:0}

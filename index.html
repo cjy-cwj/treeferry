@@ -55,6 +55,7 @@
           <div class="tabs" role="group" aria-label="Try a rename">
             <button data-case="case" type="button" aria-pressed="true">Letter case</button>
             <button data-case="device" type="button" aria-pressed="false">Reserved names</button>
+            <button data-case="time" type="button" aria-pressed="false">Time</button>
             <button data-case="unicode" type="button" aria-pressed="false">Unicode</button>
           </div>
           <div class="sample" aria-live="polite" aria-atomic="true">
@@ -104,11 +105,16 @@
         <h2>Replay two real fixes</h2>
         <p>A reserved folder name in xNVMe and two versions of a document in aprender. Compare the file names before and after each upstream fix.</p>
         <a class="inlineLink" href="https://github.com/cjy-cwj/treeferry/blob/main/docs/cases.md">See the revisions and results ↗</a>
+        <div class="skillDownload">
+          <a class="inlineLink" href="./TreeFerry.html#en-encoding">Try a mixed-encoding ZIP →</a>
+          <p>One filename looks garbled. Switch to GB18030 and see why the UTF-8 name stays the same.</p>
+          <a class="inlineLink" href="./treeferry-encoding.zip" download>Download the two-file example ↓</a>
+        </div>
       </div>
     </section>
   </main>
   <footer><div class="wrap foot">
-    <div>TreeFerry v0.2.1 · MIT</div><a href="https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md">Report a mismatch ↗</a>
+    <div>TreeFerry v0.3.0 · MIT</div><a href="https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md">Report a mismatch ↗</a>
     <p>Checks names only. File systems vary. A clean report cannot establish archive safety. Remove private paths before reporting a problem.</p>
   </div></footer>
 </body>

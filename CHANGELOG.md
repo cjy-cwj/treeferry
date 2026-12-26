@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.1
+
+- Rename suggestions check folders that can merge because of case, Unicode spelling or a trailing dot or space. For example, if `images/14-30.png` exists, the suggested name for `Images/14:30.png` is `14-30-2.png`. The directory warning remains visible.
+- Shortened names also skip occupied files and folders. Cutting a name or removing a bad character no longer leaves a reserved name, final dot or space. When no shorter suggestion is available, the checker leaves the field empty and explains the alternatives.
+- All built-in examples now use their own settings. Leaving an example restores your root length and ZIP encoding.
+
+### 中文
+
+如果已有 `images/14-30.png`，试改 `Images/14:30.png` 时会建议 `14-30-2.png`，同时保留目录大小写提醒。上级目录只有 Unicode 写法、末尾句点或空格不同，也会检查是否重名。
+
+缩短长名时会避开已占用的文件名和目录名。截断或清理字符后会重新检查 Windows 保留名、末尾句点和空格。没有合适的短名时，可以手动输入或换到更短的解压路径。
+
+内置示例单独使用默认设置。退出任意示例后，恢复原来的根目录预留长度和 ZIP 编码。
+
 ## 0.3.0
 
 - Try a mixed-encoding ZIP in the offline checker. Switching the decoding of unflagged names keeps the selected entry in **Paths**, even after a search. Leaving the example restores your previous settings.

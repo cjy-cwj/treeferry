@@ -8,7 +8,7 @@ import { audit, parseList, suggestName } from '../src/audit.mjs';
 import { markdown } from '../src/report.mjs';
 import { VERSION } from '../src/rules.mjs';
 import { demos } from '../site/demos.mjs';
-import { exampleRoute, pathPosition } from '../web/search.mjs';
+import { exampleRoute, pathPosition, prepareLoad } from '../web/search.mjs';
 import { encodingExample } from '../scripts/skill-archive.mjs';
 const html = readFileSync(new URL('../TreeFerry.html', import.meta.url), 'utf8');
 const sample = readFileSync(new URL('../examples/windows-and-macos.txt', import.meta.url), 'utf8');
@@ -66,6 +66,32 @@ test('only fixed lesson identifiers can open the offline examples', () => {
   for (const key of ['', 'constructor', '__proto__', 'unknown', 'case.txt', 'device%2F', 'demo?path=secret', 'encoding?name=a']) {
     assert.equal(exampleRoute('#zh-' + key, lessons), null);
   }
+});
+
+test('demo options stay separate from real files, including a ZIP with the sample name', async () => {
+  const user = { prefix: 255, encoding: 'gb18030' };
+  const zipName = 'treeferry-encoding.zip';
+  const file = new Blob([encodingExample()]);
+  const sample = { kind: 'sample', text: 'new/notes.txt' };
+  const earlier = { kind: 'sample', text: 'old/notes.txt' };
+  for (const [source, base] of [[sample], [sample, earlier], [{ kind: 'zip', file, example: true }]]) {
+    const { message, pending } = prepareLoad(source, source.file ? zipName : undefined, base, user);
+    assert.deepEqual(pending.previousOptions, user);
+    assert.equal(pending.encodingDemo, source.kind === 'zip');
+    assert.equal(message.align, Boolean(base));
+    const result = await createWorker()(message);
+    assert.equal(result.report.prefix, 32);
+    assert.equal(result.encoding, 'auto');
+    assert.equal(result.report.summary.warnings, 0);
+    assert.equal(Boolean(result.report.comparison), Boolean(base));
+  }
+  const { pending, message } = prepareLoad({ kind: 'zip', file }, zipName, undefined, user);
+  assert.equal(pending.previousOptions, undefined);
+  assert.equal(pending.encodingDemo, false);
+  const real = await createWorker()(message);
+  assert.equal(real.report.prefix, 255);
+  assert.equal(real.encoding, 'gb18030');
+  assert.equal(real.paths[0], '中文.txt');
 });
 
 test('the embedded ZIP re-decodes only the unflagged name and survives a failed attempt', async () => {

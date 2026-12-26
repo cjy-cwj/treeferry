@@ -1,7 +1,7 @@
 import { describe, displayPath, LIMITS } from '../src/rules.mjs';
 import { suggestName } from '../src/audit.mjs';
 import { markdown, measurement, platformNames, sourceHint, unicodeHints, zipNote } from '../src/report.mjs';
-import { exampleRoute, pathPosition, searchKey } from './search.mjs';
+import { defaultOptions, exampleRoute, pathPosition, prepareLoad, searchKey } from './search.mjs';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, css) => {
@@ -64,7 +64,7 @@ const tr = (zh, en) => lang === 'zh' ? zh : en;
 const label = key => tr(...labels[key]);
 const pretty = n => n.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US');
 const languageName = value => value === 'auto' ? tr('自动识别', 'Auto') : value === 'utf8' ? 'UTF-8' : value.toUpperCase();
-let options = { prefix: 32, encoding: 'auto' };
+let options = defaultOptions;
 let worker, activeSource, pendingSource, report, paths = [], tab = 'all', selected = 0, page = 0, filtered = [];
 let busyTimer, toastTimer, earlierName, roots;
 const pageSize = 40;
@@ -248,7 +248,7 @@ function send(data) {
       $('workspace').hidden = false;
       $('welcome').hidden = true;
       $('search').value = '';
-      const showExample = activeSource.previousOptions && (message.type === 'load' || message.type === 'settings');
+      const showExample = activeSource.encodingDemo && (message.type === 'load' || message.type === 'settings');
       tab = keepPath || showExample ? 'paths' : 'all';
       selected = position;
       page = Math.floor(position / pageSize);
@@ -270,16 +270,16 @@ function send(data) {
   worker.postMessage(data);
 }
 function load(source, name, earlier) {
-  pendingSource = { kind: source.kind, name };
-  send({ type: 'load', source, earlier, align: Boolean(earlier), ...options });
+  const { pending, message } = prepareLoad(source, name, earlier, options);
+  pendingSource = pending;
+  send(message);
 }
 function tryComparison() {
   load({ kind: 'sample', text: demoAfter }, 'after.txt', { kind: 'sample', text: demoBefore });
 }
 function tryEncoding() {
   const file = new Blob([new Uint8Array(encodingBytes)], { type: 'application/zip' });
-  pendingSource = { kind: 'zip', name: 'treeferry-encoding.zip', previousOptions: options };
-  send({ type: 'load', source: { kind: 'zip', file }, prefix: 32, encoding: 'auto' });
+  load({ kind: 'zip', file, example: true }, 'treeferry-encoding.zip');
 }
 function chooseFile(file, earlier = false) {
   if (!file) return;
@@ -338,7 +338,7 @@ function render() {
     : zipNote(report.zip, lang);
   $('notices').textContent = notice;
   $('notices').hidden = !notice;
-  if (source.previousOptions && !report.plan?.length && !report.comparison) {
+  if (source.encodingDemo && !report.plan?.length && !report.comparison) {
     const decoded = options.encoding === 'gb18030';
     const tip = decoded
       ? tr('第一行读作「中文.txt」。第二行标记了 UTF-8，仍是「目录.txt」。', 'The first name now reads 中文.txt. The second, 目录.txt, is marked UTF-8 and stays the same.')
@@ -463,9 +463,16 @@ function renameControls(group, rule, hints = []) {
   let target = group[0];
   const input = el('input', undefined, 'field');
   input.type = 'text'; input.id = 'proposal'; input.autocomplete = 'off'; input.spellcheck = false;
+  const hint = el('p', tr('没有合适的短名。可手动输入，或换到更短的解压路径。',
+    'No shorter suggestion available. Enter a name or try a shorter extraction path.'), 'note');
+  function checkInput() {
+    action.disabled = !input.value;
+    hint.hidden = rule !== 'WIN_LENGTH' || !action.disabled;
+  }
   function refresh() {
     input.value = rule ? suggestName(target, rule, paths) : filename(target);
     input.setAttribute('aria-label', tr('新名称', 'New name'));
+    checkInput();
   }
   if (group.length > 1) {
     const choose = el('select', undefined, 'field');
@@ -479,17 +486,18 @@ function renameControls(group, rule, hints = []) {
     choose.onchange = () => { target = group[Number(choose.value)]; refresh(); };
     form.append(selectLabel, choose);
   }
-  refresh();
   const title = el('label', tr('新名称（不含上级路径）', 'New name only'));
   title.htmlFor = 'proposal';
   const controls = el('div', undefined, 'rename');
   const rename = () => send({ type: 'rename', from: target, name: input.value });
   const action = button(tr('试改并复查', 'Preview'), rename, 'primary small');
+  input.oninput = checkInput;
   input.onkeydown = event => {
-    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); rename(); }
+    if (event.key === 'Enter' && !event.isComposing && !action.disabled) { event.preventDefault(); rename(); }
   };
+  refresh();
   controls.append(input, action);
-  form.append(title, controls, el('p', tr('仅修改当前清单的副本。试改目录会同步更新下级路径。', 'Affects this preview only. Folder changes include descendants.'), 'note'));
+  form.append(title, controls, hint, el('p', tr('仅修改当前清单的副本。试改目录会同步更新下级路径。', 'Affects this preview only. Folder changes include descendants.'), 'note'));
   return form;
 }
 
@@ -616,7 +624,7 @@ if (location.protocol !== 'file:') window.addEventListener('hashchange', event =
   const hash = location.hash;
   const next = exampleRoute(hash, lessons);
   if (!next) return;
-  const ownInput = activeSource && activeSource.kind !== 'sample' && !activeSource.previousOptions;
+  const ownInput = activeSource && !activeSource.previousOptions;
   if (ownInput || earlierName || report?.plan?.length || $('modal').open || $('help').disabled) {
     const old = new URL(event.oldURL).hash;
     history.replaceState(null, '', exampleRoute(old, lessons) ? old : '#' + lang);

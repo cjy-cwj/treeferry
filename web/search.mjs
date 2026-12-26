@@ -21,3 +21,16 @@ export function exampleRoute(hash, samples) {
   if (key && key !== 'demo' && key !== 'encoding' && !Object.hasOwn(samples, key)) return null;
   return { lang, key };
 }
+
+// Keep demo settings separate from the next real input. File names never
+// identify examples: a person may open a ZIP with the same name as our sample.
+export const defaultOptions = Object.freeze({ prefix: 32, encoding: 'auto' });
+
+export function prepareLoad(source, name, earlier, options) {
+  const encodingDemo = source.kind === 'zip' && source.example === true;
+  const demo = source.kind === 'sample' || encodingDemo;
+  const pending = { kind: source.kind, name, encodingDemo };
+  if (demo) pending.previousOptions = options;
+  const message = { type: 'load', source, earlier, align: Boolean(earlier), ...(demo ? defaultOptions : options) };
+  return { pending, message };
+}

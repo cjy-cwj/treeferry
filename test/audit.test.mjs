@@ -120,6 +120,52 @@ test('a suggested replacement avoids occupied sibling names and inferred folders
   assert.equal(suggestName('Café?.svg', 'WIN_CHAR', ['Cafe\u0301.svg']), 'Café-2.svg');
   assert.equal(suggestName('Photo.JPG', 'CASE_CLASH', ['photo.jpg', 'photo-2.jpg.']), 'Photo-3.JPG');
 });
+test('rename suggestions account for equivalent parents at every depth', () => {
+  const from = 'Pics/Café/截图 14:30.png';
+  const paths = [from, 'pics/Café/截图 14-30.png', 'Pics/Cafe\u0301/截图 14-30-2.PNG',
+    'Pics./Café/截图 14-30-3.png/note', 'Pics/Café-old/截图 14-30-4.png',
+    'Pics/Café/sub/截图 14-30-4.png', 'Pics/截图 14-30-4.png'];
+  const proposal = suggestName(from, 'WIN_CHAR', paths);
+  assert.equal(proposal, '截图 14-30-4.png');
+  const next = rehearse(paths, from, proposal).paths;
+  assert.deepEqual(compare(audit(next), audit(paths)).findings, []);
+  assert.equal(suggestName('d/aux/', 'WIN_DEVICE', ['d/aux/file', 'D/auxiliary/data']), 'auxiliary-2');
+});
+test('shortening a long name skips occupied files and inferred directories', () => {
+  for (const [char, length, rule] of [['x', 256, 'WIN_SEGMENT'], ['图', 86, 'UTF8_SIZE'], ['y', 230, 'WIN_LENGTH']]) {
+    const from = char.repeat(length) + '.txt';
+    const stem = char.repeat(char === '图' ? 10 : 30);
+    const paths = [from, stem + '.TXT', stem + '-2.txt/note'];
+    const proposal = suggestName(from, rule, paths);
+    assert.equal(proposal, stem + '-3.txt');
+    assert.equal(audit(rehearse(paths, from, proposal).paths).findings.length, 0);
+  }
+});
+test('cutting a filename cannot expose a reserved name, trailing dot or space', () => {
+  for (const [from, code, prefix] of [['CONabc.txt', 'WIN_LENGTH', 250],
+    ['x'.repeat(29) + '. ' + 'x'.repeat(240), 'WIN_SEGMENT', 32],
+    ['y'.repeat(29) + ' ' + 'y'.repeat(240), 'UTF8_SIZE', 32],
+    ['z'.repeat(179) + '.' + 'q'.repeat(20) + '?', 'WIN_CHAR', 32]]) {
+    const proposal = suggestName(from, code, [from]);
+    assert.ok(proposal.length < from.length);
+    assert.equal(audit(rehearse([from], from, proposal).paths, { prefix }).findings.length, 0);
+  }
+});
+test('long-path suggestions never lengthen an already short component', () => {
+  assert.equal(suggestName('a.txt', 'WIN_LENGTH', ['a.txt']), '');
+  assert.equal(suggestName('ab', 'WIN_LENGTH', ['ab', 'a']), '');
+  assert.equal(suggestName('.a', 'WIN_LENGTH', ['.a']), '');
+  assert.equal(suggestName('ab/', 'WIN_LENGTH', ['ab/file', 'a/other']), '');
+  assert.equal(suggestName('ab/', 'WIN_LENGTH', ['ab/file']), 'a');
+});
+test('removing a final invalid symbol cannot leave a dot or trailing space', () => {
+  for (const [from, expected] of [['.<', 'file-3'], ['a <', 'a']]) {
+    const paths = [from, 'file', 'FILE-2/info'];
+    const proposal = suggestName(from, 'WIN_CHAR', paths);
+    assert.equal(proposal, expected);
+    assert.equal(audit(rehearse(paths, from, proposal).paths).findings.length, 0);
+  }
+});
 test('line lists preserve spaces and NUL lists preserve newlines', () => {
   assert.deepEqual(parseList('\ufeffa\r\nb \r\n\n'), ['a', 'b ']);
   assert.deepEqual(parseList('ab\ncd\0ef \0'), ['ab\ncd', 'ef ']);

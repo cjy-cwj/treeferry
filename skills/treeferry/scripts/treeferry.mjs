@@ -6,7 +6,7 @@ import { openAsBlob, createReadStream } from 'node:fs';
 
 // src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -304,6 +304,31 @@ function cutName(name, limit) {
   return out;
 }
 
+const nameKey = name => winTrim(name.toLowerCase()).normalize('NFC');
+
+// Compare every ancestor, not just the leaf. An equivalent directory can have
+// a different string length, and a child can imply a directory absent from a ZIP.
+function siblingKeys(path, parent, entries) {
+  const ancestors = parent.split('/').slice(0, -1).map(nameKey);
+  const used = new Set();
+  const dir = path.endsWith('/');
+  next: for (const other of entries) {
+    if (other === path || (dir && other.startsWith(path))) continue;
+    let start = parent.length;
+    if (!other.startsWith(parent)) {
+      start = 0;
+      for (const expected of ancestors) {
+        const slash = other.indexOf('/', start);
+        if (slash < 0 || nameKey(other.slice(start, slash)) !== expected) continue next;
+        start = slash + 1;
+      }
+    }
+    const end = other.indexOf('/', start);
+    if (start < other.length) used.add(nameKey(other.slice(start, end < 0 ? other.length : end)));
+  }
+  return used;
+}
+
 function suggestName(path, rule, entries = []) {
   const input = baseName(path);
   let name = winTrim(input.normalize('NFC').replace(/[<>:"\\|?*\x00-\x1f]/gu, '-'));
@@ -313,28 +338,23 @@ function suggestName(path, rule, entries = []) {
   const ext = extAt > 0 && !path.endsWith('/') && name.length - extAt < 15 ? name.slice(extAt) : '';
   let stem = ext ? name.slice(0, -ext.length) : name;
   if (rule === 'WIN_CHAR') stem = stem.replace(/-+$/u, '') || 'file';
-  if (isDevice(stem)) stem = 'file-' + stem;
-  if (rule === 'WIN_LENGTH' || rule === 'UTF8_SIZE' || rule === 'WIN_SEGMENT') {
-    const shortened = cutName(stem, 30);
-    return (shortened.length < stem.length ? shortened : [...stem].slice(0, Math.max(1, Math.floor([...stem].length / 2))).join('')) + ext;
+  const shorten = rule === 'WIN_LENGTH' || rule === 'UTF8_SIZE' || rule === 'WIN_SEGMENT';
+  let short = cutName(stem, shorten ? 30 : 180);
+  if (shorten && short === stem) {
+    const chars = [...stem];
+    short = chars.slice(0, Math.max(1, Math.floor(chars.length / 2))).join('');
   }
-  const needsSuffix = name === input || /CLASH|ALIAS|_DIR/u.test(rule);
-  const short = cutName(stem, 180);
+  // A cut can turn CONabc into CON or expose a final dot or space.
+  short = winTrim(short) || 'file';
+  if (isDevice(short)) short = (shorten ? '_' : 'file-') + short;
   const parent = bare(path).slice(0, -input.length);
-  const used = new Set();
-  // An inferred folder can occupy a proposed name even without a ZIP entry
-  // for the directory. Inspect siblings once before trying numbered suffixes.
-  const key = value => winTrim(value).toLowerCase().normalize('NFC');
-  for (const other of entries) {
-    if (!other.startsWith(parent)) continue;
-    const slash = other.indexOf('/', parent.length);
-    const sibling = other.slice(parent.length, slash < 0 ? other.length : slash);
-    if (sibling !== input) used.add(key(sibling));
-  }
-  if (!needsSuffix && !used.has(key(short + ext))) return short + ext;
+  const used = siblingKeys(path, parent, entries);
+  let proposal = short + ext;
   let number = 2;
-  while (used.has(key(short + '-' + number + ext))) number++;
-  return short + '-' + number + ext;
+  if (proposal === input || /CLASH|ALIAS|_DIR/u.test(rule) || used.has(nameKey(proposal))) {
+    do { proposal = short + '-' + number++ + ext; } while (used.has(nameKey(proposal)));
+  }
+  return rule === 'WIN_LENGTH' && proposal.length >= input.length ? '' : proposal;
 }
 
 // Only return a hypothetical list. No filesystem operations exist in this module.

@@ -108,6 +108,18 @@ test('suggested names are proposals, with extensions preserved', () => {
   assert.equal(suggestName('d/a?.txt', 'WIN_CHAR'), 'a.txt');
   assert.equal(suggestName('d/con?.txt', 'WIN_CHAR'), 'file-con.txt');
 });
+test('a suggested replacement avoids occupied sibling names and inferred folders', () => {
+  const from = 'work/截图 14:30.png';
+  const base = 'work/截图 14-30';
+  const paths = [from, base + '.png', base + '-2.PNG', base + '-3.png/item', 'other/截图 14-30-4.png'];
+  const proposal = suggestName(from, 'WIN_CHAR', paths);
+  assert.equal(proposal, '截图 14-30-4.png');
+  assert.equal(audit(rehearse(paths, from, proposal).paths).summary.errors, 0);
+  assert.throws(() => rehearse(paths, from, '截图 14-30.png'), /occupied/u);
+  assert.equal(suggestName('x/aux/', 'WIN_DEVICE', ['x/aux/a', 'x/auxiliary/b']), 'auxiliary-2');
+  assert.equal(suggestName('Café?.svg', 'WIN_CHAR', ['Cafe\u0301.svg']), 'Café-2.svg');
+  assert.equal(suggestName('Photo.JPG', 'CASE_CLASH', ['photo.jpg', 'photo-2.jpg.']), 'Photo-3.JPG');
+});
 test('line lists preserve spaces and NUL lists preserve newlines', () => {
   assert.deepEqual(parseList('\ufeffa\r\nb \r\n\n'), ['a', 'b ']);
   assert.deepEqual(parseList('ab\ncd\0ef \0'), ['ab\ncd', 'ef ']);

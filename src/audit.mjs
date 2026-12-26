@@ -221,7 +221,7 @@ function cutName(name, limit) {
   return out;
 }
 
-export function suggestName(path, rule) {
+export function suggestName(path, rule, entries = []) {
   const input = baseName(path);
   let name = winTrim(input.normalize('NFC').replace(/[<>:"\\|?*\x00-\x1f]/gu, '-'));
   if (name.toLowerCase() === 'aux' && path.endsWith('/')) name = 'auxiliary';
@@ -235,8 +235,23 @@ export function suggestName(path, rule) {
     const shortened = cutName(stem, 30);
     return (shortened.length < stem.length ? shortened : [...stem].slice(0, Math.max(1, Math.floor([...stem].length / 2))).join('')) + ext;
   }
-  const suffix = name === input || /CLASH|ALIAS|_DIR/u.test(rule) ? '-2' : '';
-  return cutName(stem, 180) + suffix + ext;
+  const needsSuffix = name === input || /CLASH|ALIAS|_DIR/u.test(rule);
+  const short = cutName(stem, 180);
+  const parent = bare(path).slice(0, -input.length);
+  const used = new Set();
+  // An inferred folder can occupy a proposed name even without a ZIP entry
+  // for the directory. Inspect siblings once before trying numbered suffixes.
+  const key = value => winTrim(value).toLowerCase().normalize('NFC');
+  for (const other of entries) {
+    if (!other.startsWith(parent)) continue;
+    const slash = other.indexOf('/', parent.length);
+    const sibling = other.slice(parent.length, slash < 0 ? other.length : slash);
+    if (sibling !== input) used.add(key(sibling));
+  }
+  if (!needsSuffix && !used.has(key(short + ext))) return short + ext;
+  let number = 2;
+  while (used.has(key(short + '-' + number + ext))) number++;
+  return short + '-' + number + ext;
 }
 
 // Only return a hypothetical list. No filesystem operations exist in this module.

@@ -22,6 +22,10 @@
 
 ## 用两条路径试一次
 
+打开[中文乱码示例](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-encoding)，点「试读 GB18030」。第一行会从 `╓╨╬─.txt` 变成 `中文.txt`，第二行的 `目录.txt` 有 UTF-8 标记，保持原样。可以[下载同一份示例 ZIP](https://cjy-cwj.github.io/treeferry/treeferry-encoding.zip)，里面只有两个空文本文件。检查自己的旧 ZIP 时，在「路径」里选中一行，再用「检查选项」切换编码。搜索词会清空，仍选中原来的那条记录。
+
+打开[截图时间示例](https://cjy-cwj.github.io/treeferry/zh/#time)，看看 `截图 14:30.png` 为什么不能直接改成 `截图 14-30.png`。同名文件已存在，试改会建议加上 `-2`。点击「在检查器中打开原始示例」，还可以手动试其他名字。
+
 打开[保留名示例](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-device)，把 `assets/aux/` 试改成 `auxiliary`。点“查看 1 步试改方案”，可以看到这个目录下的两条路径一起变了。点“撤销一步”可还原。
 
 [重音字符示例](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-unicode)中，两行都显示为 `Café.svg`。在“路径”里搜 `Café`，两行都能找到。回到“全部问题”，在试改菜单中用 `U+00E9` 和 `U+0065 + U+0301` 区分两种写法，选一条试改为 `Cafe-alt.svg`。示例使用内置清单，链接不包含你的文件名。

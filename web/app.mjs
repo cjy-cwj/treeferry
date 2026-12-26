@@ -1,7 +1,7 @@
 import { describe, displayPath, LIMITS } from '../src/rules.mjs';
 import { suggestName } from '../src/audit.mjs';
 import { markdown, measurement, platformNames, sourceHint, unicodeHints, zipNote } from '../src/report.mjs';
-import { exampleRoute, searchKey } from './search.mjs';
+import { exampleRoute, pathPosition, searchKey } from './search.mjs';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, css) => {
@@ -34,6 +34,9 @@ const labels = {
   compareHead: ['只看新版多了哪些问题', 'What changed between releases?'],
   compareHelp: ['先打开新版 ZIP 或清单，再点「对比旧版」。也可以用两份内置清单试一遍。', 'Open the new ZIP or list first, then choose Compare. Or try two built-in lists.'],
   compareSample: ['试用版本对比', 'Try comparison'],
+  encodingHead: ['ZIP 里只有部分中文名乱码？', 'Only some ZIP names look wrong?'],
+  encodingHelp: ['用两条路径试试 GB18030。示例已内置，无需准备文件。', 'Try GB18030 on a built-in ZIP with two names. No file needed.'],
+  encodingSample: ['试读示例 ZIP', 'Try ZIP encoding'],
   compare: ['对比旧版', 'Compare'],
   feedback: ['反馈问题', 'Report an issue'],
   getOffline: ['下载离线版', 'Download offline'],
@@ -200,6 +203,7 @@ function setBusy(value) {
 }
 function home() {
   worker?.terminate();
+  if (activeSource?.previousOptions) options = activeSource.previousOptions;
   worker = pendingSource = activeSource = report = earlierName = roots = undefined;
   paths = []; filtered = [];
   setBusy(false);
@@ -209,6 +213,7 @@ function home() {
   if (location.protocol !== 'file:' && exampleRoute(location.hash, lessons)?.key) history.replaceState(null, '', '#' + lang);
   $('toast').hidden = true;
   for (const id of ['rows', 'detail', 'fileTitle', 'notices', 'modalBody', 'comparison']) $(id).replaceChildren();
+  translate();
   $('browse').focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -231,20 +236,27 @@ function send(data) {
         return errorBox(message[lang]);
       }
       const old = report?.findings.length;
+      const keepPath = message.type === 'settings' && tab === 'paths' && report?.zip
+        && options.encoding !== message.encoding;
+      const position = keepPath ? pathPosition(paths, $('search').value, selected) : 0;
       if (message.type === 'load') {
         activeSource = pendingSource; pendingSource = undefined;
-        $('search').value = ''; tab = 'all';
       }
       report = message.report; paths = message.paths;
       earlierName = message.earlierName; roots = message.roots;
       options = { prefix: report.prefix, encoding: message.encoding };
       $('workspace').hidden = false;
       $('welcome').hidden = true;
-      if (message.type !== 'load') {
-        $('search').value = ''; tab = 'all';
-      }
-      selected = page = 0;
+      $('search').value = '';
+      const showExample = activeSource.previousOptions && (message.type === 'load' || message.type === 'settings');
+      tab = keepPath || showExample ? 'paths' : 'all';
+      selected = position;
+      page = Math.floor(position / pageSize);
       translate();
+      if (keepPath) {
+        const row = $('rows').querySelector('[aria-current=true]');
+        if (row) $('rows').scrollTop = row.getBoundingClientRect().top - $('rows').getBoundingClientRect().top;
+      }
       if (message.type === 'rename') {
         const delta = old - report.findings.length;
         toast(tr('已试改，' + (delta >= 0 ? '减少 ' + delta : '新增 ' + (-delta)) + ' 项问题。原文件未变。',
@@ -263,6 +275,11 @@ function load(source, name, earlier) {
 }
 function tryComparison() {
   load({ kind: 'sample', text: demoAfter }, 'after.txt', { kind: 'sample', text: demoBefore });
+}
+function tryEncoding() {
+  const file = new Blob([new Uint8Array(encodingBytes)], { type: 'application/zip' });
+  pendingSource = { kind: 'zip', name: 'treeferry-encoding.zip', previousOptions: options };
+  send({ type: 'load', source: { kind: 'zip', file }, prefix: 32, encoding: 'auto' });
 }
 function chooseFile(file, earlier = false) {
   if (!file) return;
@@ -321,6 +338,16 @@ function render() {
     : zipNote(report.zip, lang);
   $('notices').textContent = notice;
   $('notices').hidden = !notice;
+  if (source.previousOptions && !report.plan?.length && !report.comparison) {
+    const decoded = options.encoding === 'gb18030';
+    const tip = decoded
+      ? tr('第一行读作「中文.txt」。第二行标记了 UTF-8，仍是「目录.txt」。', 'The first name now reads 中文.txt. The second, 目录.txt, is marked UTF-8 and stays the same.')
+      : tr('第一行使用旧中文编码。试试 GB18030，观察两行文件名的变化。', 'The first name uses a legacy Chinese encoding. Try GB18030 and compare both names.');
+    const action = decoded ? tr('切回自动识别', 'Restore Auto') : tr('试读 GB18030', 'Try GB18030');
+    $('notices').replaceChildren(el('span', tip), button(action, () => {
+      send({ type: 'settings', prefix: options.prefix, encoding: decoded ? 'auto' : 'gb18030' });
+    }, 'quiet'));
+  }
   renderComparison();
   $('history').hidden = !report.plan?.length;
   if (report.plan) $('viewPlan').textContent = tr('查看 ' + report.plan.length + ' 步试改方案', 'View proposal (' + report.plan.length + ')');
@@ -389,7 +416,12 @@ function renderRows() {
     const path = plain ? item : item.paths[0];
     const extra = !plain && item.paths.length > 1 ? '  +' + (item.paths.length - 1) : '';
     const short = displayPath(path);
-    const code = el('code', (short.length > 47 ? '…' + short.slice(-46) : short) + extra);
+    const code = el('code');
+    // The plain row clips on the left. Isolate the actual name so that a
+    // leading digit or box-drawing character cannot move the extension.
+    const spelling = el('bdi', (short.length > 47 ? '…' + short.slice(-46) : short) + extra);
+    spelling.dir = 'ltr';
+    code.append(spelling);
     code.title = short;
     words.append(code);
     btn.setAttribute('aria-current', String(index === selected));
@@ -432,7 +464,7 @@ function renameControls(group, rule, hints = []) {
   const input = el('input', undefined, 'field');
   input.type = 'text'; input.id = 'proposal'; input.autocomplete = 'off'; input.spellcheck = false;
   function refresh() {
-    input.value = rule ? suggestName(target, rule) : filename(target);
+    input.value = rule ? suggestName(target, rule, paths) : filename(target);
     input.setAttribute('aria-label', tr('新名称', 'New name'));
   }
   if (group.length > 1) {
@@ -541,6 +573,7 @@ $('folderPicker').onchange = event => {
 $('paste').onclick = paste;
 $('sample').onclick = () => load({ kind: 'sample', text: exampleList });
 $('compareSample').onclick = tryComparison;
+$('encodingSample').onclick = tryEncoding;
 $('compare').onclick = () => $('earlierPicker').click();
 $('earlierPicker').onchange = event => {
   const file = event.target.files[0];
@@ -569,6 +602,29 @@ $('drop').ondrop = e => {
   }
   chooseFile(e.dataTransfer.files[0]);
 };
+function openExample(key) {
+  if (key === 'demo') tryComparison();
+  else if (key === 'encoding') tryEncoding();
+  else if (key) load({ kind: 'sample', text: lessons[key] });
+}
 translate();
-if (route?.key === 'demo') tryComparison();
-else if (route?.key) load({ kind: 'sample', text: lessons[route.key] });
+openExample(route?.key);
+
+// Pasting a second link in the same tab changes only its fragment. An example
+// may replace another example, never a person's inputs or unsaved proposals.
+if (location.protocol !== 'file:') window.addEventListener('hashchange', event => {
+  const hash = location.hash;
+  const next = exampleRoute(hash, lessons);
+  if (!next) return;
+  const ownInput = activeSource && activeSource.kind !== 'sample' && !activeSource.previousOptions;
+  if (ownInput || earlierName || report?.plan?.length || $('modal').open || $('help').disabled) {
+    const old = new URL(event.oldURL).hash;
+    history.replaceState(null, '', exampleRoute(old, lessons) ? old : '#' + lang);
+    toast(tr('已保留当前内容。请在新标签页打开示例。', 'Your work is still here. Open the example in a new tab.'));
+    return;
+  }
+  lang = next.lang;
+  home();
+  history.replaceState(null, '', hash);
+  openExample(next.key);
+});

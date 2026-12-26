@@ -15,6 +15,12 @@ export const demos = {
     status: ['目录名被系统保留', 'Reserved folder name'],
     diagnosis: ['Windows 把 AUX 当作设备名。把目录试改为 auxiliary，下面的两条路径都会更新。', 'AUX names a Windows device. Preview a folder rename to update both child paths.']
   },
+  time: {
+    entries: ['截图 14:30.png', '截图 14-30.png'], from: '截图 14:30.png', name: '截图 14-30-2.png',
+    part: [':', '-'], platform: 'Windows', rule: 'WIN_CHAR',
+    status: ['时间里的冒号', 'Colon in a timestamp'],
+    diagnosis: ['Windows 文件名不能含半角冒号。换成短横线又会重名，加上 -2 就能保留两张图。', 'Windows filenames cannot contain a colon. A dash alone would reuse the second name. Add -2 to keep both screenshots.']
+  },
   unicode: {
     entries: ['img/Caf\u00e9.svg', 'img/Cafe\u0301.svg'], from: 'img/Cafe\u0301.svg', name: 'Cafe-alt.svg',
     part: ['\u00e9', 'e\u0301'], platform: 'macOS', rule: 'NORM_CLASH',

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Try a mixed-encoding ZIP in the offline checker. Switching the decoding of unflagged names keeps the selected entry in **Paths**, even after a search. Leaving the example restores your previous settings.
+- Keep punctuation and extensions in the right order for names that start with symbols. Number suggested replacements when a sibling already uses the cleaned name.
+- Open the screenshot time example on the project page. Switch between built-in example links in the same online tab without replacing a user's files or unsaved plan.
+
+### 中文
+
+内置两条记录的 ZIP 示例，可直接对照自动识别与 GB18030 的结果。切换编码后仍选中原来的路径，退出示例后恢复原选项。修复了部分符号开头的文件名在列表里显示顺序颠倒的问题。新增截图时间示例，试改遇到已占用的名字时会建议其他编号。同一网页里可以切换示例，已导入的个人文件和未导出的试改方案会保留。
+
 ## 0.2.1
 
 - Search for either Unicode spelling of a name such as `Café.svg` to find both paths. The rename picker, text reports, Markdown and GitHub annotations show the differing code points. Renames and JSON still use the original spelling.

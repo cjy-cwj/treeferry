@@ -8,7 +8,8 @@ import { audit, parseList, suggestName } from '../src/audit.mjs';
 import { markdown } from '../src/report.mjs';
 import { VERSION } from '../src/rules.mjs';
 import { demos } from '../site/demos.mjs';
-import { exampleRoute } from '../web/search.mjs';
+import { exampleRoute, pathPosition } from '../web/search.mjs';
+import { encodingExample } from '../scripts/skill-archive.mjs';
 const html = readFileSync(new URL('../TreeFerry.html', import.meta.url), 'utf8');
 const sample = readFileSync(new URL('../examples/windows-and-macos.txt', import.meta.url), 'utf8');
 const settings = { prefix: 32, encoding: 'auto' };
@@ -58,13 +59,40 @@ test('the embedded sample can be rehearsed to zero, exported, undone and reset',
 test('only fixed lesson identifiers can open the offline examples', () => {
   const lessons = JSON.parse(html.match(/const lessons = (.*);/u)[1]);
   for (const lang of ['en', 'zh']) {
-    for (const key of [undefined, 'demo', ...Object.keys(demos)]) {
+    for (const key of [undefined, 'demo', 'encoding', ...Object.keys(demos)]) {
       assert.deepEqual(exampleRoute('#' + lang + (key ? '-' + key : ''), lessons), { lang, key });
     }
   }
-  for (const key of ['', 'constructor', '__proto__', 'unknown', 'case.txt', 'device%2F', 'demo?path=secret']) {
+  for (const key of ['', 'constructor', '__proto__', 'unknown', 'case.txt', 'device%2F', 'demo?path=secret', 'encoding?name=a']) {
     assert.equal(exampleRoute('#zh-' + key, lessons), null);
   }
+});
+
+test('the embedded ZIP re-decodes only the unflagged name and survives a failed attempt', async () => {
+  const bytes = Buffer.from(JSON.parse(html.match(/const encodingBytes = (.*);/u)[1]));
+  assert.deepEqual(bytes, encodingExample());
+  const send = createWorker();
+  const file = new Blob([bytes]);
+  const initial = await send({ type: 'load', ...settings, source: { kind: 'zip', file } });
+  assert.deepEqual(initial.paths, ['╓╨╬─.txt', '目录.txt']);
+  assert.deepEqual(initial.report.zip.legacyEncodings, ['cp437']);
+  assert.equal((await send({ type: 'settings', encoding: 'utf8' })).type, 'error');
+  const switched = await send({ type: 'settings', encoding: 'gb18030' });
+  assert.deepEqual(switched.paths, ['中文.txt', '目录.txt']);
+  assert.equal(switched.report.summary.errors, 0);
+  assert.deepEqual(switched.report.zip.legacyEncodings, ['gb18030']);
+  const restored = await send({ type: 'settings', encoding: 'auto' });
+  assert.deepEqual(restored.paths, initial.paths);
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), bytes);
+});
+
+test('a filtered selection tracks the ZIP position even for repeated names on later pages', () => {
+  const paths = [...Array.from({ length: 85 }, (_, index) => 'img/' + index), 'Cafe\u0301', 'Café', 'Café'];
+  assert.equal(pathPosition(paths, ' café ', 0), 85);
+  assert.equal(pathPosition(paths, 'cafe', 2), 87);
+  assert.equal(pathPosition(paths, '', 66), 66);
+  assert.equal(pathPosition(paths, 'no match', 0), 0);
+  assert.equal(pathPosition(paths, 'img', 90), 0);
 });
 
 test('each standalone lesson matches the public example and can be undone', async () => {

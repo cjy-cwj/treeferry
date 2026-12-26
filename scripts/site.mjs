@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { VERSION } from '../src/rules.mjs';
 import { pack, read, root } from './pack.mjs';
 import { checkSkill, skillSources } from './build-skill.mjs';
-import { archive } from './skill-archive.mjs';
+import { archive, encodingExample } from './skill-archive.mjs';
 
 const base = 'https://cjy-cwj.github.io/treeferry/';
 const repo = 'https://github.com/cjy-cwj/treeferry';
@@ -22,6 +22,7 @@ export async function siteFiles() {
     ['.nojekyll', ''],
     ['TreeFerry.html', await read('TreeFerry.html')],
     ['treeferry-skill.zip', archive(standalone)],
+    ['treeferry-encoding.zip', encodingExample()],
     ['LICENSE', await read('LICENSE')],
     ['landing.css', await read('site/landing.css')],
     ['landing.js', "(() => {\n'use strict';\n" + js + '})();\n'],

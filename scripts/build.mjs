@@ -1,12 +1,14 @@
 import { writeFile } from 'node:fs/promises';
 import { VERSION } from '../src/rules.mjs';
 import { demos } from '../site/demos.mjs';
+import { encodingExample } from './skill-archive.mjs';
 import { root, read, pack } from './pack.mjs';
 const parts = {
   VERSION,
   STYLE: await read('web/style.css'),
   WORKER: await pack(['src/rules.mjs', 'src/audit.mjs', 'src/zip.mjs', 'web/worker.mjs']),
   SAMPLE: JSON.stringify(await read('examples/windows-and-macos.txt')).replaceAll('<', '\\u003c'),
+  ZIPBYTES: JSON.stringify([...encodingExample()]),
   BEFORE: JSON.stringify(await read('examples/before.txt')).replaceAll('<', '\\u003c'),
   AFTER: JSON.stringify(await read('examples/after.txt')).replaceAll('<', '\\u003c'),
   LESSONS: JSON.stringify(Object.fromEntries(Object.entries(demos).map(([key, demo]) =>

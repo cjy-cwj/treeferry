@@ -4,6 +4,9 @@ import { Script } from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { siteFiles } from '../scripts/site.mjs';
 import { runDemo, demos } from '../site/demos.mjs';
+import { suggestName } from '../src/audit.mjs';
+import { readZip } from '../src/zip.mjs';
+import { archive, encodingExample } from '../scripts/skill-archive.mjs';
 
 test('each public example demonstrates one real finding and a working rename', () => {
   for (const key of Object.keys(demos)) {
@@ -13,6 +16,21 @@ test('each public example demonstrates one real finding and a working rename', (
     assert.deepEqual(runDemo(key), initial);
   }
   for (const key of ['constructor', '__proto__', 'not-a-file', '']) assert.equal(runDemo(key).item, demos.case);
+  const { from, rule, entries, name } = demos.time;
+  assert.equal(suggestName(from, rule, entries), name);
+});
+
+test('the downloadable sample uses the same bytes as the built-in ZIP, separate from the skill', async () => {
+  const files = await siteFiles();
+  const download = files.get('treeferry-encoding.zip');
+  assert.deepEqual(download, encodingExample());
+  const zip = new Blob([download]);
+  assert.deepEqual((await readZip(zip)).paths, ['╓╨╬─.txt', '目录.txt']);
+  assert.deepEqual((await readZip(zip, { encoding: 'gb18030' })).paths, ['中文.txt', '目录.txt']);
+  assert.throws(() => archive(new Map([['中文.txt', '']])), /Unexpected release path/u);
+  assert.throws(() => archive(new Map([['../fake', '']])), /Unexpected release path/u);
+  const skill = await readZip(new Blob([files.get('treeferry-skill.zip')]));
+  assert.ok(skill.paths.every(path => path.startsWith('treeferry/')));
 });
 
 test('the two public pages link to one self-contained artifact with no third-party resources', async () => {
@@ -28,6 +46,9 @@ test('the two public pages link to one self-contained artifact with no third-par
     assert.ok(html.includes("connect-src 'none'"));
     assert.ok(html.includes('TreeFerry.html#' + lang + '-demo'));
     assert.ok(html.includes('TreeFerry.html#' + lang + '-case'));
+    assert.ok(html.includes('TreeFerry.html#' + lang + '-encoding'));
+    assert.ok(html.includes('treeferry-encoding.zip" download'));
+    assert.deepEqual([...html.matchAll(/data-case="([^"]+)"/gu)].map(m => m[1]), Object.keys(demos));
     assert.ok(html.includes('id="openExample"'));
     for (const [, attr, value] of html.matchAll(/(href|src)="([^"]+)"/gu)) {
       const url = new URL(value, site + page);

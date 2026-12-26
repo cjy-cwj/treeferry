@@ -13,6 +13,7 @@
     "privacy": "Runs in your browser. No file uploads or edits.",
     "trial": "Try a rename",
     "case": "Letter case",
+    "time": "Time",
     "device": "Reserved names",
     "startStatus": "Case collision",
     "startDesc": "Both names point to one location on a case-insensitive drive.",
@@ -38,6 +39,9 @@
     "casesTitle": "Replay two real fixes",
     "casesText": "A reserved folder name in xNVMe and two versions of a document in aprender. Compare the file names before and after each upstream fix.",
     "casesLink": "See the revisions and results",
+    "encodingLink": "Try a mixed-encoding ZIP",
+    "encodingText": "One filename looks garbled. Switch to GB18030 and see why the UTF-8 name stays the same.",
+    "encodingDownload": "Download the two-file example",
     "feedbackText": "Report a mismatch",
     "limits": "Checks names only. File systems vary. A clean report cannot establish archive safety. Remove private paths before reporting a problem."
   },
@@ -55,6 +59,7 @@
     "privacy": "在浏览器本机处理，不上传、不改动原文件。",
     "trial": "试改名称",
     "case": "大小写",
+    "time": "时间",
     "device": "保留名",
     "startStatus": "文件名冲突",
     "startDesc": "在不区分大小写的磁盘上，这两个文件会指向同一个位置。",
@@ -80,6 +85,9 @@
     "casesTitle": "复现两个真实案例",
     "casesText": "xNVMe 项目用了 Windows 保留名作为目录名，aprender 的两份文档只差大小写。可以对照上游修复前后的文件清单，看看问题是怎么解决的。",
     "casesLink": "查看版本与复现方法",
+    "encodingLink": "试试看，为什么只有一个文件名乱码？",
+    "encodingText": "用内置 ZIP 切换到 GB18030，看看哪个文件名会变，哪个会保留原来的 UTF-8 写法。",
+    "encodingDownload": "下载两条路径的示例 ZIP",
     "feedbackText": "反馈误报或漏报",
     "limits": "仅检查路径名称。磁盘和解压软件的行为会有差异，结果无法判断压缩包能否安全解压。提交反馈前，请替换路径中的私人信息。"
   }

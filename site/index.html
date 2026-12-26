@@ -55,6 +55,7 @@
           <div class="tabs" role="group" aria-label="{{trial}}">
             <button data-case="case" type="button" aria-pressed="true">{{case}}</button>
             <button data-case="device" type="button" aria-pressed="false">{{device}}</button>
+            <button data-case="time" type="button" aria-pressed="false">{{time}}</button>
             <button data-case="unicode" type="button" aria-pressed="false">Unicode</button>
           </div>
           <div class="sample" aria-live="polite" aria-atomic="true">
@@ -104,6 +105,11 @@
         <h2>{{casesTitle}}</h2>
         <p>{{casesText}}</p>
         <a class="inlineLink" href="{{cases}}">{{casesLink}} ↗</a>
+        <div class="skillDownload">
+          <a class="inlineLink" href="{{dir}}TreeFerry.html#{{lang}}-encoding">{{encodingLink}} →</a>
+          <p>{{encodingText}}</p>
+          <a class="inlineLink" href="{{dir}}treeferry-encoding.zip" download>{{encodingDownload}} ↓</a>
+        </div>
       </div>
     </section>
   </main>

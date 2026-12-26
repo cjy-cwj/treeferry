@@ -96,6 +96,10 @@
       <div><h3 data-i="compareHead"></h3><p data-i="compareHelp"></p></div>
       <button class="outline small" id="compareSample"><svg class="icon"><use href="#i-compare"/></svg><span data-i="compareSample"></span></button>
     </div>
+    <div class="compareStart">
+      <div><h3 data-i="encodingHead"></h3><p data-i="encodingHelp"></p></div>
+      <button class="outline small" id="encodingSample"><svg class="icon"><use href="#i-file"/></svg><span data-i="encodingSample"></span></button>
+    </div>
   </section>
   <section id="workspace" hidden>
     <div class="source">
@@ -150,6 +154,7 @@
 <script type="text/plain" id="worker-src">@@WORKER@@</script>
 <script type="module">
 const exampleList = @@SAMPLE@@;
+const encodingBytes = @@ZIPBYTES@@;
 const demoBefore = @@BEFORE@@, demoAfter = @@AFTER@@;
 const lessons = @@LESSONS@@;
 @@APP@@

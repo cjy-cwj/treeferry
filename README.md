@@ -22,6 +22,10 @@ The script only inspects names. Consider the sensitivity of paths before sharing
 
 ## Try two paths
 
+Open the [mixed-encoding ZIP](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-encoding). Click **Try GB18030**. The first name changes from `╓╨╬─.txt` to `中文.txt`. The UTF-8 flag keeps `目录.txt` unchanged. The [same example ZIP](https://cjy-cwj.github.io/treeferry/treeferry-encoding.zip) contains two empty text files. For your own archive, select a row in **Paths** and change the encoding in **Options**. The search clears and the same entry stays selected.
+
+In the [screenshot example](https://cjy-cwj.github.io/treeferry/#time), replacing a colon with a dash would reuse the second file's name. Try the numbered alternative, then open the original sample in the full checker to test a name of your own.
+
 Open the [reserved folder example](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-device). Preview a rename from `assets/aux/` to `auxiliary`. **View proposal** shows that the change affects both entries. Choose **Undo** to restore the example.
 
 In the [Unicode example](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-unicode), both names look like `Café.svg`. Search **Paths** for `Café` to see both spellings. Return to **Findings** and use the code points in the rename picker to distinguish `U+00E9` from `U+0065 + U+0301`. Try changing one name to `Cafe-alt.svg`. These links identify built-in examples and never include your file names.

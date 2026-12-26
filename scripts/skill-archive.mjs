@@ -23,7 +23,18 @@ export function encodingExample() {
   ]);
 }
 
-// Deterministic ZIP32 for the two small, allowlisted builds above.
+// The case example stays inside the checker. Users can download only the
+// reviewed copy, after giving these two distinct documents portable names.
+export function renameExample() {
+  return storedZip([
+    { name: Buffer.from('docs/guide.md'), flags: 0x0800,
+      body: Buffer.from('# 第一份文档 / First note\n\n保留原来的小写文件名。\nKeep the lowercase name.\n') },
+    { name: Buffer.from('docs/Guide.md'), flags: 0x0800,
+      body: Buffer.from('# 第二份文档 / Second note\n\n这是另一份文档。改名后请核对两份内容。\nA distinct note. Check both files after renaming.\n') }
+  ]);
+}
+
+// Deterministic ZIP32 for the small, allowlisted builds above.
 function storedZip(entries) {
   const local = [], central = [];
   let start = 0, directorySize = 0;

@@ -8,8 +8,9 @@ import { audit, parseList, suggestName } from '../src/audit.mjs';
 import { markdown } from '../src/report.mjs';
 import { VERSION } from '../src/rules.mjs';
 import { demos } from '../site/demos.mjs';
-import { exampleRoute, pathPosition, prepareLoad } from '../web/search.mjs';
-import { encodingExample } from '../scripts/skill-archive.mjs';
+import { exampleRoute, pathPosition, prepareLoad, zipCopyName } from '../web/search.mjs';
+import { archive, encodingExample, renameExample } from '../scripts/skill-archive.mjs';
+import { readZip } from '../src/zip.mjs';
 const html = readFileSync(new URL('../TreeFerry.html', import.meta.url), 'utf8');
 const sample = readFileSync(new URL('../examples/windows-and-macos.txt', import.meta.url), 'utf8');
 const settings = { prefix: 32, encoding: 'auto' };
@@ -20,7 +21,7 @@ function createWorker() {
   const source = html.match(/<script type="text\/plain" id="worker-src">([\s\S]*?)<\/script>/u)[1];
   const messages = [];
   const self = { postMessage: obj => messages.push(structuredClone(obj)) };
-  const scope = createContext({ self, TextDecoder, TextEncoder });
+  const scope = createContext({ self, TextDecoder, TextEncoder, Blob });
   new Script(source).runInContext(scope);
   return async data => {
     await self.onmessage({ data });
@@ -119,6 +120,88 @@ test('a filtered selection tracks the ZIP position even for repeated names on la
   assert.equal(pathPosition(paths, '', 66), 66);
   assert.equal(pathPosition(paths, 'no match', 0), 0);
   assert.equal(pathPosition(paths, 'img', 90), 0);
+});
+
+test('ZIP copy names distinguish downloads and never include input directories or unsafe components', () => {
+  assert.equal(zipCopyName('第 1 讲.ZIP'), '第 1 讲-utf8.zip');
+  assert.equal(zipCopyName('treeferry-utf8.zip'), 'treeferry-utf8-2.zip');
+  for (const bad of ['..\\sub.zip', 'aux.notes.zip', 'folder/file.zip', 'a:b.zip', '.hidden.zip',
+    'data\u202e.zip', '测'.repeat(90) + '.zip', 'data.jar', '.zip', null]) {
+    assert.equal(zipCopyName(bad), 'treeferry-utf8.zip');
+  }
+});
+
+test('the case demo keeps both distinct notes and restores the user’s settings on exit', async () => {
+  const send = createWorker();
+  const raw = JSON.parse(html.match(/const copyBytes = (.*);/u)[1]);
+  assert.deepEqual(Buffer.from(raw), renameExample());
+  const file = new Blob([new Uint8Array(raw)]);
+  const user = { prefix: 244, encoding: 'gb18030' };
+  const { pending, message } = prepareLoad({ kind: 'zip', file, example: 'case' }, 'treeferry-notes.zip', null, user);
+  assert.deepEqual(pending.previousOptions, user);
+  assert.equal(pending.copyDemo, true);
+  assert.equal(pending.encodingDemo, false);
+  const first = await send(message);
+  assert.deepEqual(first.paths, demos.case.entries);
+  assert.equal(first.report.findings.length, 1);
+  assert.equal(first.report.findings[0].rule, 'CASE_CLASH');
+  assert.equal((await send({ type: 'copy' })).type, 'error');
+  const rename = await send({ type: 'rename', from: demos.case.from, name: demos.case.name });
+  assert.equal(rename.report.findings.length, 0);
+  const result = await send({ type: 'copy' });
+  assert.equal(result.entries, 2);
+  assert.equal(result.renamed, 1);
+  const reopened = await readZip(result.blob);
+  assert.deepEqual(reopened.paths, ['docs/guide.md', 'docs/Guide-2.md']);
+  const text = await result.blob.text();
+  assert.match(text, /第一份文档/u);
+  assert.match(text, /第二份文档/u);
+  const real = prepareLoad({ kind: 'zip', file }, 'treeferry-notes.zip', null, user);
+  assert.equal(real.pending.copyDemo, undefined);
+  assert.equal(real.message.prefix, user.prefix);
+});
+
+test('the worker copies the selected encoding and current plan without mutating either', async () => {
+  const send = createWorker();
+  const file = new Blob([encodingExample()]);
+  const source = { kind: 'zip', file };
+  await send({ type: 'load', ...settings, source });
+  await send({ type: 'settings', encoding: 'gb18030' });
+  const first = await send({ type: 'copy' });
+  assert.equal(first.type, 'copy');
+  assert.equal(first.renamed, 0);
+  assert.deepEqual((await readZip(first.blob)).paths, ['中文.txt', '目录.txt']);
+  const changed = await send({ type: 'rename', from: '中文.txt', name: '文档 1.txt' });
+  assert.equal(changed.report.plan.length, 1);
+  const copy = await send({ type: 'copy', encoding: 'cp437', plan: [] });
+  assert.equal(copy.renamed, 1);
+  assert.deepEqual(copy.preview, [{ before: '中文.txt', after: '文档 1.txt' }]);
+  assert.deepEqual((await readZip(copy.blob)).paths, changed.paths);
+  assert.deepEqual((await send({ type: 'undo' })).paths, ['中文.txt', '目录.txt']);
+  assert.deepEqual((await readZip(file, { encoding: 'gb18030' })).paths, ['中文.txt', '目录.txt']);
+});
+
+test('comparison cannot hide a copy blocker, and a list never retains the previous ZIP', async () => {
+  const send = createWorker();
+  const file = new Blob([archive(new Map([['aux/a.txt', 'new'], ['free.txt', 'read me']]))]);
+  const earlier = { kind: 'sample', text: 'aux/a.txt' };
+  const result = await send({ type: 'load', ...settings, source: { kind: 'zip', file }, earlier });
+  assert.equal(result.report.summary.errors, 0);
+  assert.equal(result.report.comparison.ignored, 1);
+  const blocked = await send({ type: 'copy' });
+  assert.equal(blocked.type, 'error');
+  assert.equal(blocked.action, 'copy');
+  assert.match(blocked.zh, /WIN_DEVICE/u);
+  assert.equal(blocked.blob, undefined);
+  await send({ type: 'baseline', source: null });
+  await send({ type: 'rename', from: 'aux/', name: 'data' });
+  const saved = await send({ type: 'copy' });
+  assert.deepEqual((await readZip(saved.blob)).paths, ['data/a.txt', 'free.txt']);
+  assert.equal((await send({ type: 'undo' })).report.summary.errors, 1);
+  await send({ type: 'load', ...settings, source: earlier });
+  assert.equal((await send({ type: 'copy' })).type, 'error');
+  await send({ type: 'load', ...settings, source: { kind: 'zip', file: new File([file], 'app.jar') } });
+  assert.match((await send({ type: 'copy' })).en, /ordinary \.zip/u);
 });
 
 test('each standalone lesson matches the public example and can be undone', async () => {

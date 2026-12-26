@@ -2,11 +2,28 @@
 
 [**Try it in your browser**](https://cjy-cwj.github.io/treeferry/) · [Compare two releases](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-demo) · [Download offline](https://github.com/cjy-cwj/treeferry/releases/latest/download/TreeFerry.html) · [简体中文](README.zh-CN.md)
 
-Find file names that can break a Windows checkout, merge on macOS or exceed a common Linux name limit. Compare two ZIPs before extracting either one. Preview renames in your browser without uploading your files.
+Find file names that can break a Windows checkout, merge on macOS or exceed a common Linux name limit. Compare two ZIPs before extracting either one. Preview renames and save a separate UTF-8 ZIP in your browser without uploading your files.
 
 [![Try TreeFerry. Guide.md and guide.md can collide on a case-insensitive volume.](site/preview-en.png)](https://cjy-cwj.github.io/treeferry/)
 
 [Release notes](CHANGELOG.md) · [Rules and limits](docs/rules.md) · [Two historical fixes](docs/cases.md) · [Report a mismatch](https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md)
+
+## Save a renamed ZIP
+
+Open [two notes with colliding names](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-case). Choose **Preview** and then **Save ZIP copy**. The new `docs/guide.md` and `docs/Guide-2.md` contain two different messages.
+
+1. Open the [mixed-encoding example](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-encoding) and select **Try GB18030**. Confirm that the two names read `中文.txt` and `目录.txt`.
+2. Choose **Save ZIP copy**, review the names and download the UTF-8 copy. The new file opens with those names even on the default encoding setting.
+3. For your own ZIP, check the encoding first, then preview any renames. Resolve all findings in the current ZIP before saving. End comparison to see earlier findings that may be hidden.
+
+The original stays untouched. The copy preserves compressed file data and omits comments and extra fields. Update links and imports yourself. A clean name check cannot establish whether extraction is safe. Use ordinary stored or Deflate ZIP32 files up to 128 MiB, 5,000 entries and 512 MiB of declared contents. Links, encrypted entries and ZIP64 are scan-only. Rebuild signed packages at source. See [copy limits](docs/rules.md#saving-a-zip-copy).
+
+With a checkout and Node.js 22+, the separate writer can convert a legacy ZIP or apply its own JSON proposal from **Export report → Download JSON**. Always use the original input. Both examples require a new destination.
+
+```sh
+node bin/copy.mjs --zip old.zip --encoding gb18030 --out utf8.zip
+node bin/copy.mjs --zip input.zip --plan treeferry-plan.json --out renamed.zip
+```
 
 ## Use the standalone skill
 

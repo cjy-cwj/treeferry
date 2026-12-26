@@ -1,7 +1,7 @@
 import { describe, displayPath, LIMITS } from '../src/rules.mjs';
 import { suggestName } from '../src/audit.mjs';
 import { markdown, measurement, platformNames, sourceHint, unicodeHints, zipNote } from '../src/report.mjs';
-import { defaultOptions, exampleRoute, pathPosition, prepareLoad, searchKey } from './search.mjs';
+import { defaultOptions, exampleRoute, pathPosition, prepareLoad, searchKey, zipCopyName } from './search.mjs';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, css) => {
@@ -50,6 +50,10 @@ const labels = {
   footer: ['适用于 Windows、macOS 和 Linux', 'Windows, macOS and Linux'],
   back: ['重新选择', 'New scan'],
   download: ['导出报告', 'Export report'],
+  saveCopy: ['另存 ZIP', 'Save ZIP copy'],
+  copyHead: ['同名的两份文档，都能留下吗？', 'Can you keep both documents?'],
+  copyHelp: ['给其中一份改名，再下载两份都保留的 ZIP 副本。', 'Rename one file and download a ZIP containing both.'],
+  copySample: ['试改并另存', 'Try saving a copy'],
   undo: ['撤销一步', 'Undo'],
   reset: ['全部还原', 'Reset all'],
   simulation: ['改名仅供预览，原文件保持不变。', 'Preview only. Your files remain unchanged.'],
@@ -101,6 +105,8 @@ function errorBox(message) {
 }
 function help() {
   dialog(label('help'),
+    el('h3', tr('怎样另存 ZIP', 'Save a separate ZIP')),
+    el('p', tr('打开普通 .zip，核对编码，试改到全部问题消失，再点「另存 ZIP」。支持 128 MiB 以内的普通 ZIP32，最多 5,000 条路径、标称解压后不超过 512 MiB。只支持存储和 Deflate。链接、加密与特殊格式只能检查。', 'Open a .zip, confirm the encoding and resolve all findings before selecting Save ZIP copy. Ordinary stored or Deflate ZIP32 only. Maximum 128 MiB, 5,000 entries and 512 MiB declared contents. Links, encryption and special formats are scan-only.')),
     el('h3', tr('从哪里开始', 'Choose a source')),
     el('p', tr('选择 ZIP、纯文本清单或本地文件夹。清单每行一条相对路径，用 / 分隔。目录以 / 结尾。也可以直接读取 git ls-files -z 生成的 UTF-8 清单。', 'Choose a ZIP, a text file or a folder. Use one relative path per line, with / between parts and a final / for directories. UTF-8 output from git ls-files -z also works.')),
     el('h3', tr('为什么推荐 ZIP 或 Git 清单', 'Why prefer a ZIP or Git list?')),
@@ -172,18 +178,58 @@ function showPlan() {
   dialog(tr('试改记录', 'Proposed renames'), el('p', label('simulation')), ...steps,
     button(label('download'), () => { closeModal(); exportChoices(); }, 'primary'));
 }
+function saveBlob(blob, name) {
+  const link = el('a');
+  link.download = name;
+  link.href = URL.createObjectURL(blob);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+function previewCopy(copy) {
+  const preview = el('div', undefined, 'copyPreview');
+  for (const { before, after } of copy.preview) {
+    const row = el('div', undefined, 'step');
+    if (before) row.append(el('code', displayPath(before)));
+    row.append(el('code', (before ? '→ ' : '') + displayPath(after)));
+    preview.append(row);
+  }
+  const encodings = report.zip.legacyEncodings;
+  const hint = encodings.length
+    ? tr('本次按 ' + encodings.join('、').toUpperCase() + ' 读取未标注的名称。若仍有乱码，请返回「检查选项」核对编码。',
+      'Unmarked names were read as ' + encodings.join(', ').toUpperCase() + '. If names look wrong, check Options before saving.')
+    : tr('请先核对名称。副本使用 UTF-8，原包保持不变。', 'Check the names first. This copy uses UTF-8. The original stays unchanged.');
+  const name = zipCopyName(activeSource.name);
+  const save = button(tr('下载 UTF-8 副本', 'Download UTF-8 copy'), () => {
+    saveBlob(copy.blob, name);
+    closeModal();
+  }, 'primary');
+  dialog(label('saveCopy'),
+    el('p', copy.renamed
+      ? tr('已复查全部 ' + pretty(copy.entries) + ' 条路径，其中 ' + pretty(copy.renamed) + ' 条已改名。',
+        'Checked all ' + pretty(copy.entries) + ' entries. Names changed for ' + pretty(copy.renamed) + '.')
+      : tr('已复查全部 ' + pretty(copy.entries) + ' 条路径。副本会按当前显示的名称写入 UTF-8。',
+        'Checked all ' + pretty(copy.entries) + ' entries. The copy uses the displayed names, encoded in UTF-8.')),
+    el('h3', tr('名称预览', 'Name preview')), preview, el('p', hint),
+    el('p', tr('副本包含当前 ZIP 的全部文件。压缩数据不变，文档内的链接不会更新。注释和扩展字段会移除。未验证文件内容或解压安全性，签名包请从源文件重建。',
+      'Includes all current files with their original compressed data. Links inside files stay unchanged. Comments and extra fields are omitted. Contents and extraction safety are not checked. Rebuild signed packages at source.'), 'note'),
+    el('p', tr('另存为 ', 'Save as ') + displayPath(name), 'note'),
+    save, button(tr('返回检查', 'Back to scan'), closeModal));
+  // Do not retain the generated archive after Escape, Cancel or Download.
+  $('modal').addEventListener('close', () => {
+    save.onclick = null;
+    if ($('modalBody').contains(save)) $('modalBody').replaceChildren();
+  }, { once: true });
+}
+
 function exportChoices() {
   function save(format) {
     const md = format === 'md';
     const bytes = md ? markdown(report, lang) : JSON.stringify(report, null, 2) + '\n';
     const blob = new Blob([bytes], { type: md ? 'text/markdown;charset=utf-8' : 'application/json' });
-    const link = el('a');
-    link.download = 'treeferry-' + (report.plan?.length ? 'plan' : 'report') + '.' + format;
-    link.href = URL.createObjectURL(blob);
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    saveBlob(blob, 'treeferry-' + (report.plan?.length ? 'plan' : 'report') + '.' + format);
     closeModal();
   }
   dialog(label('download'),
@@ -231,6 +277,7 @@ function send(data) {
     };
     worker.onmessage = ({ data: message }) => {
       setBusy(false);
+      if (message.type === 'copy') return previewCopy(message);
       if (message.type === 'error') {
         if (message.action === 'load') pendingSource = undefined;
         return errorBox(message[lang]);
@@ -281,6 +328,10 @@ function tryEncoding() {
   const file = new Blob([new Uint8Array(encodingBytes)], { type: 'application/zip' });
   load({ kind: 'zip', file, example: true }, 'treeferry-encoding.zip');
 }
+function tryZipCopy() {
+  const file = new Blob([new Uint8Array(copyBytes)], { type: 'application/zip' });
+  load({ kind: 'zip', file, example: 'case' }, 'treeferry-notes.zip');
+}
 function chooseFile(file, earlier = false) {
   if (!file) return;
   let kind;
@@ -324,6 +375,11 @@ function render() {
   const name = source.name || (source.kind === 'sample' ? tr('示例清单', 'Example list') : tr('粘贴的路径', 'Pasted paths'));
   $('fileTitle').textContent = displayPath(name);
   $('fileTitle').title = displayPath(name);
+  const canCopy = source.kind === 'zip' && /\.zip$/iu.test(name);
+  $('copyZip').hidden = !canCopy;
+  $('copyZip').parentElement.classList.toggle('zipActions', canCopy);
+  $('download').classList.toggle('primary', !canCopy);
+  $('download').classList.toggle('outline', canCopy);
   const { entries, errors, warnings, longest, prefixBudget } = report.summary;
   $('summary').replaceChildren();
   const delta = report.comparison ? tr('项新增', 'new ') : tr('项', '');
@@ -347,6 +403,12 @@ function render() {
     $('notices').replaceChildren(el('span', tip), button(action, () => {
       send({ type: 'settings', prefix: options.prefix, encoding: decoded ? 'auto' : 'gb18030' });
     }, 'quiet'));
+  }
+  if (source.copyDemo && !report.comparison) {
+    $('notices').hidden = false;
+    $('notices').textContent = report.findings.length
+      ? tr('两份文档内容不同。先用建议名称「试改并复查」，再另存 ZIP。', 'Two documents, different contents. Preview the suggested rename, then save a ZIP copy.')
+      : tr('两个名称已区分。点「另存 ZIP」下载副本，解压后可看到两份不同的文档。', 'The names are now distinct. Save a ZIP copy and open both notes to compare them.');
   }
   renderComparison();
   $('history').hidden = !report.plan?.length;
@@ -582,6 +644,7 @@ $('paste').onclick = paste;
 $('sample').onclick = () => load({ kind: 'sample', text: exampleList });
 $('compareSample').onclick = tryComparison;
 $('encodingSample').onclick = tryEncoding;
+$('renameSample').onclick = tryZipCopy;
 $('compare').onclick = () => $('earlierPicker').click();
 $('earlierPicker').onchange = event => {
   const file = event.target.files[0];
@@ -593,6 +656,7 @@ $('undo').onclick = () => send({ type: 'undo' });
 $('reset').onclick = () => confirmPlan(() => send({ type: 'reset' }));
 $('viewPlan').onclick = showPlan;
 $('download').onclick = exportChoices;
+$('copyZip').onclick = () => send({ type: 'copy' });
 $('cancel').onclick = home;
 $('search').oninput = () => { selected = page = 0; filterRows(); };
 for (const event of ['dragover', 'drop']) {
@@ -613,6 +677,7 @@ $('drop').ondrop = e => {
 function openExample(key) {
   if (key === 'demo') tryComparison();
   else if (key === 'encoding') tryEncoding();
+  else if (key === 'case') tryZipCopy();
   else if (key) load({ kind: 'sample', text: lessons[key] });
 }
 translate();

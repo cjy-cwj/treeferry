@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- Save a separate UTF-8 copy of an ordinary ZIP after choosing the encoding and previewing renames. The preview shows up to three names before download. The source stays untouched.
+- The separate `node bin/copy.mjs` command accepts the browser's JSON rename proposal or an explicit encoding. It requires a fresh output name. The existing scanner, Action and standalone Skill stay read-only.
+- The copy checks all current names, including hidden findings during comparison, and verifies local headers against the central directory. It reuses the compressed data and omits comments and extra fields. See [supported inputs and metadata](docs/rules.md#saving-a-zip-copy).
+
+### 中文
+
+打开普通 ZIP，选好编码并试改名称后，可以点「另存 ZIP」生成 UTF-8 副本。下载前先核对名称。原压缩数据保留，注释和扩展字段会移除。比较模式下隐藏的旧问题也要先解决。另有独立命令可读取网页的 JSON 试改方案，不覆盖已有文件。
+
 ## 0.3.1
 
 - Rename suggestions check folders that can merge because of case, Unicode spelling or a trailing dot or space. For example, if `images/14-30.png` exists, the suggested name for `Images/14:30.png` is `14-30-2.png`. The directory warning remains visible.

@@ -1,6 +1,7 @@
 import { audit, compare, parseList, rehearse, wrapperPair } from '../src/audit.mjs';
 import { LIMITS, problem } from '../src/rules.mjs';
 import { readZip } from '../src/zip.mjs';
+import { copyZip } from '../src/copy.mjs';
 
 let initialPaths = [], currentPaths = [], plan = [], zipInfo;
 let zipBlob, activeEncoding, activePrefix, baseline, aligned = false;
@@ -32,6 +33,27 @@ async function readEarlier(source, encoding) {
 }
 
 async function respond(data) {
+  if (data.type === 'copy') {
+    if (!zipBlob || (zipBlob.name && !/\.zip$/iu.test(zipBlob.name))) {
+      throw problem('Open an ordinary .zip file to save a copy.', '请先打开普通 .zip 文件再另存。');
+    }
+    // Only the active scan and its rehearsed changes may enter a copy. In
+    // particular, comparison and search must not drop any hidden entries.
+    const copy = await copyZip(zipBlob, {
+      encoding: activeEncoding, prefix: activePrefix, plan,
+      expectedSource: initialPaths, expectedPaths: currentPaths
+    });
+    const preview = [];
+    for (let i = 0; i < currentPaths.length && preview.length < 3; i++) {
+      if (initialPaths[i] !== currentPaths[i]) preview.push({ before: initialPaths[i], after: currentPaths[i] });
+    }
+    if (!preview.length) {
+      const names = currentPaths.filter(path => /[^\x00-\x7f]/u.test(path));
+      for (const after of (names.length ? names : currentPaths).slice(0, 3)) preview.push({ after });
+    }
+    self.postMessage({ type: 'copy', ...copy, preview });
+    return;
+  }
   let next = currentPaths, nextPlan = plan, loaded;
   let earlier = baseline, align = aligned;
   const prefix = data.prefix ?? activePrefix;

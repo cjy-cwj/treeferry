@@ -1,3 +1,17 @@
+import { audit } from '../src/audit.mjs';
+
+// Keep ordinary file names recognizable when several copies are downloaded.
+// Never suggest a path, an invisible name or the original name itself.
+export function zipCopyName(original) {
+  const fallback = 'treeferry-utf8.zip';
+  if (typeof original !== 'string' || !/\.zip$/iu.test(original)) return fallback;
+  const stem = original.slice(0, -4);
+  if (!stem || stem.startsWith('.') || !stem.isWellFormed() || stem.length > 90 ||
+      /[\/\\\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/u.test(stem)) return fallback;
+  const name = stem + (/-utf8$/iu.test(stem) ? '-2.zip' : '-utf8.zip');
+  return audit([name]).findings.length ? fallback : name;
+}
+
 // Search the spelling a reader sees. Never replace the actual path passed to
 // the worker. Decomposition also lets a short query like "Cafe" find "Café".
 export const searchKey = value => value.toLowerCase().normalize('NFD');
@@ -28,8 +42,10 @@ export const defaultOptions = Object.freeze({ prefix: 32, encoding: 'auto' });
 
 export function prepareLoad(source, name, earlier, options) {
   const encodingDemo = source.kind === 'zip' && source.example === true;
-  const demo = source.kind === 'sample' || encodingDemo;
+  const copyDemo = source.kind === 'zip' && source.example === 'case';
+  const demo = source.kind === 'sample' || encodingDemo || copyDemo;
   const pending = { kind: source.kind, name, encodingDemo };
+  if (copyDemo) pending.copyDemo = true;
   if (demo) pending.previousOptions = options;
   const message = { type: 'load', source, earlier, align: Boolean(earlier), ...(demo ? defaultOptions : options) };
   return { pending, message };

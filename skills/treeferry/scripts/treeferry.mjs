@@ -6,7 +6,7 @@ import { openAsBlob, createReadStream } from 'node:fs';
 
 // src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -453,7 +453,7 @@ async function directoryInfo(blob) {
     throw problem('ZIP directory exceeds 32 MiB or 100,000 entries.', 'ZIP 目录超过 32 MiB 或 100,000 条路径。');
   }
   if (start + bytes !== eocd || count * 46 > bytes || (count === 0 && start !== 0)) throw invalid();
-  return { start, bytes, count };
+  return { start, bytes, count, classic: eocd === blob.size - size + offset };
 }
 
 function nameChecksum(bytes) {
@@ -510,9 +510,11 @@ function decodeName(raw, extra, flags, encoding, used) {
   return name;
 }
 
-async function readZip(blob, { encoding = 'auto' } = {}) {
+// The copier needs the original record order and raw names to cross-check
+// local headers. Ordinary scans return only the public names and notes.
+async function zipIndex(blob, { encoding = 'auto' } = {}) {
   if (!['auto', 'utf8', 'cp437', 'gb18030'].includes(encoding)) throw problem('Unknown ZIP encoding.', '未知 ZIP 编码。');
-  const { start, bytes, count } = await directoryInfo(blob);
+  const { start, bytes, count, classic } = await directoryInfo(blob);
   const data = await range(blob, start, bytes);
   const view = dataView(data);
   const paths = [], used = new Set();
@@ -539,7 +541,12 @@ async function readZip(blob, { encoding = 'auto' } = {}) {
     n = end + ext + note;
   }
   if (n !== bytes) throw invalid();
-  return { paths, info: { legacyEncodings: [...used].sort(), links } };
+  return { paths, info: { legacyEncodings: [...used].sort(), links }, start, data, classic };
+}
+
+async function readZip(blob, options) {
+  const { paths, info } = await zipIndex(blob, options);
+  return { paths, info };
 }
 
 // src/git.mjs

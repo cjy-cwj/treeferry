@@ -52,6 +52,16 @@ The browser enables this option for its paired built-in example. For your own fi
 - **Folder input** uses browser-provided relative names, omits the chosen top-level folder and skips `.git` segments and empty directories. A browser may omit other files. The file picker can display an upload prompt even though this offline page does not transmit the files.
 - **Preview** changes the exact selected file or the exact directory prefix, case-sensitively. Overwriting an occupied destination is refused. Previewing the same spelling as an existing directory may combine distinct children. Review the resulting plan manually. Undo and reset are in memory. No underlying path is edited.
 
+## Saving a ZIP copy
+
+The browser and the separate `bin/copy.mjs` command can produce a new archive. The scan CLI, GitHub Action and standalone Skill only inspect names. A normal scan reads the directory. Saving also checks the local headers, entry boundaries, sizes, descriptors and directory order before constructing a new ZIP. It reads back all output names. The worker keeps both the original scan and the proposal available for undo.
+
+- Use an ordinary single-disk ZIP32, up to 128 MiB for each archive, 5,000 entries and 512 MiB total declared uncompressed size. Stored and Deflate entries may use 32-bit descriptors with or without a signature.
+- Every current name must pass the audit, including warnings and earlier problems hidden by comparison. Resolve directory aliases and repeat the check with a realistic root length. Duplicate names, ambiguous records, links, unsupported extensions, encrypted entries and ZIP64 are rejected. The browser only offers this action on `.zip` inputs.
+- Output names use UTF-8 in both local and central headers. The copy reuses compressed member bytes and the recorded CRCs. It does not decompress, recompute payload checksums, validate file contents, resolve links inside documents or guarantee extraction safety. Check any references affected by renaming.
+- Copies retain DOS modification times, common DOS attributes and ordinary Unix permission bits when present. Archive and entry comments, extra fields, special permission bits and metadata such as Unix owner IDs are omitted. Extended timestamps can therefore lose precision. Rebuild signed packages and application bundles with their original tools.
+- Exported JSON records ordered rename steps, not a content fingerprint. The separate writer checks the number of entries, fallback encodings, target names and affected counts. A different ZIP can have the same layout. Apply a plan only to its original input. Plans are limited to 60 steps and 8 MiB. Existing outputs are never replaced by the command.
+
 ## Resource limits
 
 The default release processes up to 100,000 input entries, 4,096 UTF-16 units per path, 128 components per path and 12 million units in the entry list. Inferred parents count toward a separate limit of 250,000 nodes and 32 million units across expanded paths. The ZIP directory, Git command output and input text files are capped at 32 MiB each. The browser allows 60 rename steps per session. It displays the first 100 members of an individual collision group. Exports retain the full group.

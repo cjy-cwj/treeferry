@@ -2,11 +2,28 @@
 
 [**在线试用**](https://cjy-cwj.github.io/treeferry/zh/) · [直接体验版本对比](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-demo) · [下载离线版](https://github.com/cjy-cwj/treeferry/releases/latest/download/TreeFerry.html) · [English](README.md)
 
-在发布源码前，找出可能让 Windows 无法创建文件、让 macOS 合并路径，或让 Linux 文件名超过常见长度限制的问题。可以直接对比两份 ZIP，不用解压。浏览器在本机处理文件，试改只影响清单副本。
+在发布源码前，找出可能让 Windows 无法创建文件、让 macOS 合并路径，或让 Linux 文件名超过常见长度限制的问题。可以直接对比两份 ZIP，不用解压。普通 ZIP 还可以把试改结果另存为 UTF-8 副本，全程在本机处理。
 
 [![在线试改 Guide.md 和 guide.md，看看两份文件如何避免重名](site/preview-zh.png)](https://cjy-cwj.github.io/treeferry/zh/)
 
 [版本说明](CHANGELOG.md) · [规则与限制](docs/rules.md) · [复现真实案例](docs/cases.md) · [反馈误报或漏报](https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md)
+
+## 把乱码或改名结果保存为新 ZIP
+
+打开[两份同名文档](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-case)，点「试改并复查」再点「另存 ZIP」。下载后打开 `docs/guide.md` 和 `docs/Guide-2.md`，可以看到两份不同的内容。
+
+1. 打开[旧中文 ZIP 示例](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-encoding)，点「试读 GB18030」。核对 `中文.txt` 和 `目录.txt`。
+2. 点「另存 ZIP」，确认预览，再点「下载 UTF-8 副本」。把新包拖回检查器，使用自动编码即可正常显示这两个名称。
+3. 使用自己的 ZIP 时，先确认文件名的读取编码，再试改冲突。新版与旧版对比可能隐藏原有问题。退出对比，处理全部错误和提醒后再另存。
+
+副本保留原始压缩数据，去掉注释和扩展字段。原件不会改动，文件内容、代码引用和文档链接也不会随改名自动更新。支持 128 MiB 以内的普通 ZIP32，最多 5,000 条路径，标称解压大小上限 512 MiB。只支持存储和 Deflate。链接、加密、ZIP64 及特殊格式不能另存。签名包请从源文件重建。工具无法判断解压是否安全。
+
+也可下载仓库，用 Node.js 22 或更高版本单独执行以下命令。第一条转换旧中文编码，第二条应用网页「导出报告 → 下载 JSON 数据」保存的试改方案。请用原方案对应的同一份 ZIP，目标文件已存在时命令会停止。
+
+```sh
+node bin/copy.mjs --zip old.zip --encoding gb18030 --out utf8.zip --lang zh
+node bin/copy.mjs --zip input.zip --plan treeferry-plan.json --out renamed.zip --lang zh
+```
 
 ## 在 AI 工具里检查
 

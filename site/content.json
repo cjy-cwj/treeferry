@@ -1,7 +1,7 @@
 {
   "en": {
     "title": "TreeFerry · Check file names in ZIP archives and Git trees",
-    "description": "Find paths that collide on Windows or macOS. Compare two ZIPs, preview renames and export a report in your browser without uploading the archives.",
+    "description": "Find paths that collide on Windows or macOS. Compare two ZIPs, preview renames and save a UTF-8 ZIP copy locally in your browser.",
     "imageAlt": "TreeFerry spots docs/Guide.md and docs/guide.md landing at the same path.",
     "docs": "Guide",
     "kicker": "Git and ZIP path checker",
@@ -40,14 +40,14 @@
     "casesText": "A reserved folder name in xNVMe and two versions of a document in aprender. Compare the file names before and after each upstream fix.",
     "casesLink": "See the revisions and results",
     "encodingLink": "Try a mixed-encoding ZIP",
-    "encodingText": "One filename looks garbled. Switch to GB18030 and see why the UTF-8 name stays the same.",
+    "encodingText": "Switch to GB18030 to read the garbled name. Check both names and save a new UTF-8 ZIP.",
     "encodingDownload": "Download the two-file example",
     "feedbackText": "Report a mismatch",
     "limits": "Checks names only. File systems vary. A clean report cannot establish archive safety. Remove private paths before reporting a problem."
   },
   "zh": {
     "title": "TreeFerry · 检查 Git 和 ZIP 的跨平台文件名冲突",
-    "description": "在浏览器里找出可能导致 Windows 或 macOS 解压失败、文件重名的路径。比较两版 ZIP，试改文件名并导出报告，不上传原件。",
+    "description": "在浏览器里找出可能导致 Windows 或 macOS 解压失败、文件重名的路径。比较两版 ZIP，试改文件名并另存为 UTF-8 副本，不上传原件。",
     "imageAlt": "TreeFerry 检测到 docs/Guide.md 和 docs/guide.md 在不区分大小写的磁盘上会重名。",
     "docs": "使用说明",
     "kicker": "Git 与 ZIP 文件名检查",
@@ -86,7 +86,7 @@
     "casesText": "xNVMe 项目用了 Windows 保留名作为目录名，aprender 的两份文档只差大小写。可以对照上游修复前后的文件清单，看看问题是怎么解决的。",
     "casesLink": "查看版本与复现方法",
     "encodingLink": "试试看，为什么只有一个文件名乱码？",
-    "encodingText": "用内置 ZIP 切换到 GB18030，看看哪个文件名会变，哪个会保留原来的 UTF-8 写法。",
+    "encodingText": "切换到 GB18030，看看哪个文件名会变。核对两个中文名，再另存一份 UTF-8 压缩包。",
     "encodingDownload": "下载两条路径的示例 ZIP",
     "feedbackText": "反馈误报或漏报",
     "limits": "仅检查路径名称。磁盘和解压软件的行为会有差异，结果无法判断压缩包能否安全解压。提交反馈前，请替换路径中的私人信息。"

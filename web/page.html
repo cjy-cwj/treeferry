@@ -100,6 +100,10 @@
       <div><h3 data-i="encodingHead"></h3><p data-i="encodingHelp"></p></div>
       <button class="outline small" id="encodingSample"><svg class="icon"><use href="#i-file"/></svg><span data-i="encodingSample"></span></button>
     </div>
+    <div class="compareStart">
+      <div><h3 data-i="copyHead"></h3><p data-i="copyHelp"></p></div>
+      <button class="outline small" id="renameSample"><svg class="icon"><use href="#i-export"/></svg><span data-i="copySample"></span></button>
+    </div>
   </section>
   <section id="workspace" hidden>
     <div class="source">
@@ -112,6 +116,7 @@
         <input type="file" id="earlierPicker" accept=".zip,.txt,.lst,.paths,.list,.nul,.jar,.whl" hidden>
         <button id="resultSettings" class="small outline"><svg class="icon"><use href="#i-tune"/></svg><span data-i="settings"></span></button>
         <button id="download" class="small primary"><svg class="icon"><use href="#i-export"/></svg><span data-i="download"></span></button>
+        <button id="copyZip" class="small primary" hidden><svg class="icon"><use href="#i-export"/></svg><span data-i="saveCopy"></span></button>
       </div>
     </div>
     <div id="summary"></div>
@@ -155,6 +160,7 @@
 <script type="module">
 const exampleList = @@SAMPLE@@;
 const encodingBytes = @@ZIPBYTES@@;
+const copyBytes = @@COPYDEMO@@;
 const demoBefore = @@BEFORE@@, demoAfter = @@AFTER@@;
 const lessons = @@LESSONS@@;
 @@APP@@

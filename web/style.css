@@ -159,6 +159,16 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 #modalBody .outline {width:100%; margin-top:10px}
 .step {display:grid; padding:11px 0; border-bottom:1px solid var(--line); gap:4px; font-size:13px; overflow-wrap:anywhere}
 .step code:last-child {color:var(--green)}
+.copyPreview {margin:8px 0 13px; background:#eff7f2; padding:0 14px; border-radius:10px; max-height:22vh; overflow:auto}
+.copyPreview .step:last-child {border-bottom:0}
+.copyPreview .step code {font-size:14px}
+.source .zipActions #download .icon {display:none}
+@media (min-width:761px) and (max-width:950px) {
+  .source:has(.zipActions) .sourceName {flex-basis:100%}
+}
+@media (max-width:545px) {
+  .source .tools.zipActions {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 #busy {position:fixed; inset:0; z-index:9; display:grid; place-items:center; background:#f7fcf78c}
 #busy>div {display:flex; align-items:center; gap:16px; background:white; padding:15px 20px; box-shadow:0 4px 20px #112c2020; border-radius:14px}
 .spinner {width:21px; height:21px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite}

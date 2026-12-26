@@ -170,6 +170,16 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 #modalBody .outline {width:100%; margin-top:10px}
 .step {display:grid; padding:11px 0; border-bottom:1px solid var(--line); gap:4px; font-size:13px; overflow-wrap:anywhere}
 .step code:last-child {color:var(--green)}
+.copyPreview {margin:8px 0 13px; background:#eff7f2; padding:0 14px; border-radius:10px; max-height:22vh; overflow:auto}
+.copyPreview .step:last-child {border-bottom:0}
+.copyPreview .step code {font-size:14px}
+.source .zipActions #download .icon {display:none}
+@media (min-width:761px) and (max-width:950px) {
+  .source:has(.zipActions) .sourceName {flex-basis:100%}
+}
+@media (max-width:545px) {
+  .source .tools.zipActions {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 #busy {position:fixed; inset:0; z-index:9; display:grid; place-items:center; background:#f7fcf78c}
 #busy>div {display:flex; align-items:center; gap:16px; background:white; padding:15px 20px; box-shadow:0 4px 20px #112c2020; border-radius:14px}
 .spinner {width:21px; height:21px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite}
@@ -278,7 +288,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 </svg>
 <header>
   <div class="wrap topbar">
-    <div class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>TreeFerry <span>v0.3.1</span></div>
+    <div class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>TreeFerry <span>v0.4.0</span></div>
     <div class="tools">
       <span class="private"><svg class="icon"><use href="#i-lock"/></svg><span data-i="offline"></span></span>
       <button class="quiet" id="help"><svg class="icon"><use href="#i-help"/></svg><span data-i="help"></span></button>
@@ -343,6 +353,10 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
       <div><h3 data-i="encodingHead"></h3><p data-i="encodingHelp"></p></div>
       <button class="outline small" id="encodingSample"><svg class="icon"><use href="#i-file"/></svg><span data-i="encodingSample"></span></button>
     </div>
+    <div class="compareStart">
+      <div><h3 data-i="copyHead"></h3><p data-i="copyHelp"></p></div>
+      <button class="outline small" id="renameSample"><svg class="icon"><use href="#i-export"/></svg><span data-i="copySample"></span></button>
+    </div>
   </section>
   <section id="workspace" hidden>
     <div class="source">
@@ -355,6 +369,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
         <input type="file" id="earlierPicker" accept=".zip,.txt,.lst,.paths,.list,.nul,.jar,.whl" hidden>
         <button id="resultSettings" class="small outline"><svg class="icon"><use href="#i-tune"/></svg><span data-i="settings"></span></button>
         <button id="download" class="small primary"><svg class="icon"><use href="#i-export"/></svg><span data-i="download"></span></button>
+        <button id="copyZip" class="small primary" hidden><svg class="icon"><use href="#i-export"/></svg><span data-i="saveCopy"></span></button>
       </div>
     </div>
     <div id="summary"></div>
@@ -396,7 +411,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <script type="text/plain" id="worker-src">// src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -843,7 +858,7 @@ async function directoryInfo(blob) {
     throw problem('ZIP directory exceeds 32 MiB or 100,000 entries.', 'ZIP 目录超过 32 MiB 或 100,000 条路径。');
   }
   if (start + bytes !== eocd || count * 46 > bytes || (count === 0 && start !== 0)) throw invalid();
-  return { start, bytes, count };
+  return { start, bytes, count, classic: eocd === blob.size - size + offset };
 }
 
 function nameChecksum(bytes) {
@@ -900,9 +915,11 @@ function decodeName(raw, extra, flags, encoding, used) {
   return name;
 }
 
-async function readZip(blob, { encoding = 'auto' } = {}) {
+// The copier needs the original record order and raw names to cross-check
+// local headers. Ordinary scans return only the public names and notes.
+async function zipIndex(blob, { encoding = 'auto' } = {}) {
   if (!['auto', 'utf8', 'cp437', 'gb18030'].includes(encoding)) throw problem('Unknown ZIP encoding.', '未知 ZIP 编码。');
-  const { start, bytes, count } = await directoryInfo(blob);
+  const { start, bytes, count, classic } = await directoryInfo(blob);
   const data = await range(blob, start, bytes);
   const view = dataView(data);
   const paths = [], used = new Set();
@@ -929,7 +946,231 @@ async function readZip(blob, { encoding = 'auto' } = {}) {
     n = end + ext + note;
   }
   if (n !== bytes) throw invalid();
-  return { paths, info: { legacyEncodings: [...used].sort(), links } };
+  return { paths, info: { legacyEncodings: [...used].sort(), links }, start, data, classic };
+}
+
+async function readZip(blob, options) {
+  const { paths, info } = await zipIndex(blob, options);
+  return { paths, info };
+}
+
+// src/copy.mjs
+// A deliberate subset of APPNOTE 4.3.7–4.3.16. This writes a different
+// archive. It never extracts, interprets or recompresses the payloads.
+const COPY_LIMITS = Object.freeze({
+  archive: 128 * 1024 * 1024, expanded: 512 * 1024 * 1024, entries: 5000, steps: 60
+});
+const copyView = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+const requireCopy = ok => {
+  if (!ok) throw problem('ZIP headers, lengths or offsets disagree. No copy was made.',
+    'ZIP 文件头、长度或位置不一致，未生成副本。');
+};
+const unsupportedCopy = () => problem(
+  'Copy supports ordinary single-disk ZIP32 files with stored or Deflate entries. Encrypted, linked or special entries are not supported.',
+  '仅支持普通单卷 ZIP32，文件须为存储或 Deflate 格式。加密、链接和特殊条目不能另存。');
+const copyTooLarge = () => problem(
+  'Copies support up to 128 MiB per ZIP, 5,000 entries and 512 MiB of declared contents.',
+  '另存支持 128 MiB 以内、最多 5,000 条路径、标称解压大小不超过 512 MiB 的 ZIP。');
+const staleProposal = () => problem('This proposal no longer matches the ZIP. Check the file and encoding again.',
+  '方案与当前 ZIP 不匹配，请核对原包和读取编码。');
+const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const sameNames = (a, b) => a.length === b.length && a.every((path, i) => path === b[i]);
+
+// These fields describe timestamps, Unix IDs, or optional Unicode names and
+// comments. Rebuild the names and omit the extras. Unknown semantics fail closed.
+const copyExtras = new Set([0x000a, 0x5455, 0x5855, 0x7855, 0x7875, 0x7075, 0x6375]);
+function checkExtras(raw, bytes, name) {
+  const view = copyView(bytes);
+  for (let pos = 0; pos < bytes.length;) {
+    requireCopy(pos + 4 <= bytes.length);
+    const tag = view.getUint16(pos, true), size = view.getUint16(pos + 2, true);
+    pos += size + 4;
+    requireCopy(pos <= bytes.length);
+    if (!copyExtras.has(tag)) {
+      if (tag === 1 || tag === 0x9901) throw unsupportedCopy();
+      throw problem('An unsupported ZIP extra field prevents copying. Export a report instead.',
+        '这个 ZIP 含暂不支持的扩展字段。可改用导出报告。');
+    }
+  }
+  const override = extraName(raw, bytes);
+  if (override !== undefined) requireCopy(override === name || override + '/' === name);
+}
+
+function proposalNames(source, plan) {
+  if (!Array.isArray(plan) || plan.length > COPY_LIMITS.steps) throw staleProposal();
+  let paths = source;
+  for (const step of plan) {
+    if (!step || typeof step.from !== 'string' || typeof step.to !== 'string' ||
+        !step.from || !step.to || step.from.length > 4096 || step.to.length > 4096) throw staleProposal();
+    const last = step.to.replace(/\/$/u, '').split('/').at(-1);
+    const next = rehearse(paths, step.from, last);
+    if (next.step.to !== step.to || step.affected !== next.step.affected) throw staleProposal();
+    paths = next.paths;
+  }
+  return paths;
+}
+
+function copyRecords(index, paths) {
+  const { data } = index;
+  const directory = copyView(data), encode = new TextEncoder();
+  let pos = 0, expanded = 0;
+  return paths.map((path, i) => {
+    const head = data.subarray(pos, pos + 46);
+    const view = copyView(head);
+    const madeBy = head[5], flags = view.getUint16(8, true), method = view.getUint16(10, true);
+    const compressed = view.getUint32(20, true), size = view.getUint32(24, true);
+    const attributes = view.getUint32(38, true), mode = attributes >>> 16;
+    const start = view.getUint32(42, true), crc = view.getUint32(16, true);
+    const isDir = path.endsWith('/');
+    const len = view.getUint16(28, true), ext = view.getUint16(30, true);
+    const raw = data.subarray(pos + 46, pos + 46 + len);
+    const extra = data.subarray(pos + 46 + len, pos + 46 + len + ext);
+    pos += 46 + len + ext + directory.getUint16(pos + 32, true);
+    if (![0, 3, 10, 19].includes(madeBy) || view.getUint16(6, true) > 20 ||
+        ![0, 8].includes(method) || (flags & ~(method === 8 ? 0x080e : 0x0808)) ||
+        [compressed, size, start].includes(0xffffffff) || (attributes & 0x408) ||
+        ![0, 0x4000, 0x8000].includes(mode & 0xf000)) throw unsupportedCopy();
+    requireCopy(isDir === index.paths[i].endsWith('/'));
+    requireCopy(!isDir || (!size && !crc && (mode & 0xf000) !== 0x8000));
+    requireCopy(isDir || (mode & 0xf000) !== 0x4000);
+    requireCopy(method === 0 ? size === compressed : compressed >= 2);
+    requireCopy(size !== 0 || crc === 0);
+    if ((expanded += size) > COPY_LIMITS.expanded) throw copyTooLarge();
+    checkExtras(raw, extra, index.paths[i]);
+    const name = encode.encode(path);
+    requireCopy(name.length > 0 && name.length <= 65535);
+    return { i, start, flags, compressed, size, crc, head, raw, name, isDir, mode, madeBy };
+  });
+}
+
+// Read small adjacent headers together. Payloads remain Blob slices, so the
+// worker need not materialize large compressed members as JavaScript arrays.
+function headerReader(blob) {
+  let begin = -1, cache = new Uint8Array();
+  return async (pos, length, limit) => {
+    requireCopy(pos >= 0 && length >= 0 && pos + length <= limit && limit <= blob.size);
+    if (pos < begin || pos + length > begin + cache.length) {
+      begin = pos;
+      const end = Math.min(blob.size, pos + Math.max(length, 65536));
+      cache = new Uint8Array(await blob.slice(pos, end).arrayBuffer());
+      requireCopy(cache.length === end - pos);
+    }
+    return cache.subarray(pos - begin, pos - begin + length);
+  };
+}
+
+function matchesSizes(view, offset, record, placeholder) {
+  const fields = [record.crc, record.compressed, record.size];
+  return fields.every((value, i) => {
+    const actual = view.getUint32(offset + 4 * i, true);
+    return actual === value || (placeholder && !actual);
+  });
+}
+
+async function checkLocal(record, limit, read, sourceName) {
+  const { start, raw, flags, compressed, head } = record;
+  const header = await read(start, 30, limit);
+  const view = copyView(header);
+  const len = view.getUint16(26, true), ext = view.getUint16(28, true);
+  const descriptor = Boolean(flags & 8);
+  requireCopy(view.getUint32(0, true) === 0x04034b50 && len === raw.length);
+  // Source flags, version needed, compression and timestamps must agree.
+  requireCopy(sameBytes(header.subarray(4, 14), head.subarray(6, 16)));
+  requireCopy(matchesSizes(view, 14, record, descriptor));
+  const data = await read(start + 30, len + ext, limit);
+  requireCopy(sameBytes(raw, data.subarray(0, len)));
+  checkExtras(raw, data.subarray(len), sourceName);
+  const payload = start + 30 + len + ext, after = payload + compressed;
+  if (descriptor) {
+    const n = limit - after;
+    requireCopy(n === 12 || n === 16);
+    const tail = copyView(await read(after, n, limit));
+    requireCopy(n === 12 || tail.getUint32(0, true) === 0x08074b50);
+    requireCopy(matchesSizes(tail, n - 12, record, false));
+  } else requireCopy(limit === after);
+  return payload;
+}
+
+function headersFor(record, offset) {
+  const { name, flags, isDir, mode, madeBy } = record;
+  const central = record.head.slice();
+  const cv = copyView(central);
+  // Write explicit lengths in the local header instead of a data descriptor.
+  cv.setUint16(8, (flags & 6) | 0x0800, true);
+  cv.setUint16(28, name.length, true);
+  central.fill(0, 30, 38);
+  // Keep the DOS read-only, hidden, system and archive bits. Derive the
+  // directory bit from the validated name, never from an untrusted type bit.
+  const dos = (cv.getUint32(38, true) & 0x27) | (isDir ? 0x10 : 0);
+  const unix = (isDir ? 0x4000 : 0x8000) | (mode & 0o777);
+  const preserveMode = (madeBy === 3 || madeBy === 19) && mode !== 0;
+  cv.setUint32(38, dos | (preserveMode ? unix << 16 : 0), true);
+  cv.setUint32(42, offset, true);
+  const local = new Uint8Array(30);
+  copyView(local).setUint32(0, 0x04034b50, true);
+  local.set(central.subarray(6, 30), 4);
+  return { local, central };
+}
+
+function endOfCopy(count, directoryLength, offset) {
+  const bytes = new Uint8Array(22);
+  const view = copyView(bytes);
+  view.setUint32(0, 0x06054b50, true);
+  view.setUint16(8, count, true);
+  view.setUint16(10, count, true);
+  view.setUint32(12, directoryLength, true);
+  view.setUint32(16, offset, true);
+  return bytes;
+}
+
+async function copyZip(blob, {
+  encoding = 'auto', prefix = 32, plan = [], expectedSource, expectedPaths, expectedCount, expectedEncodings
+} = {}) {
+  if (blob.size > COPY_LIMITS.archive) throw copyTooLarge();
+  const index = await zipIndex(blob, { encoding });
+  if (!index.classic || !index.paths.length || index.info.links) throw unsupportedCopy();
+  if (index.paths.length > COPY_LIMITS.entries) throw copyTooLarge();
+  if (expectedCount !== undefined && expectedCount !== index.paths.length) throw staleProposal();
+  if (expectedEncodings && !sameNames(index.info.legacyEncodings, expectedEncodings)) throw staleProposal();
+  if (expectedSource && !sameNames(index.paths, expectedSource)) throw staleProposal();
+  const paths = proposalNames(index.paths, plan);
+  if (expectedPaths && !sameNames(paths, expectedPaths)) throw staleProposal();
+  // Recheck every entry, including earlier findings hidden by comparison mode.
+  const check = audit(paths, { prefix });
+  if (check.findings.length) {
+    const code = check.findings[0].rule;
+    throw problem('Resolve all findings before copying. Start with “' + describe(code).title +
+      '” (' + code + '). End comparison to see earlier issues.',
+      '当前 ZIP 还有 ' + check.findings.length + ' 项问题。请先处理「' + describe(code, 'zh').title +
+      '」（' + code + '）。如果正在对比，退出对比后可以看到原有问题。');
+  }
+  if (paths.some(path => /[\x7f-\x9f\u061c\u202a-\u202e\u2066-\u2069\ufeff]/u.test(path))) {
+    throw problem('Remove invisible direction or control marks from names before copying.',
+      '文件名里仍有不可见的方向或控制字符，请先试改。');
+  }
+  const records = copyRecords(index, paths);
+  const sorted = records.slice().sort((a, b) => a.start - b.start);
+  requireCopy(sorted[0].start === 0);
+  const read = headerReader(blob);
+  const body = [], directory = new Array(records.length);
+  let offset = 0, length = 0, renamed = 0;
+  for (const [i, rec] of sorted.entries()) {
+    const limit = sorted[i + 1]?.start ?? index.start;
+    const pos = await checkLocal(rec, limit, read, index.paths[rec.i]);
+    const { local, central } = headersFor(rec, offset);
+    body.push(local, rec.name, blob.slice(pos, pos + rec.compressed));
+    directory[rec.i] = [central, rec.name];
+    offset += local.length + rec.name.length + rec.compressed;
+    length += central.length + rec.name.length;
+    if (paths[rec.i] !== index.paths[rec.i]) renamed++;
+  }
+  if (offset + length + 22 > COPY_LIMITS.archive) throw copyTooLarge();
+  const end = endOfCopy(records.length, length, offset);
+  const result = new Blob([...body, ...directory.flat(), end], { type: 'application/zip' });
+  requireCopy(result.size === offset + length + end.length);
+  const checked = await zipIndex(result, { encoding: 'utf8' });
+  requireCopy(sameNames(checked.paths, paths) && !checked.info.links && !checked.info.legacyEncodings.length);
+  return { blob: result, renamed, entries: paths.length };
 }
 
 // web/worker.mjs
@@ -963,6 +1204,27 @@ async function readEarlier(source, encoding) {
 }
 
 async function respond(data) {
+  if (data.type === 'copy') {
+    if (!zipBlob || (zipBlob.name && !/\.zip$/iu.test(zipBlob.name))) {
+      throw problem('Open an ordinary .zip file to save a copy.', '请先打开普通 .zip 文件再另存。');
+    }
+    // Only the active scan and its rehearsed changes may enter a copy. In
+    // particular, comparison and search must not drop any hidden entries.
+    const copy = await copyZip(zipBlob, {
+      encoding: activeEncoding, prefix: activePrefix, plan,
+      expectedSource: initialPaths, expectedPaths: currentPaths
+    });
+    const preview = [];
+    for (let i = 0; i < currentPaths.length && preview.length < 3; i++) {
+      if (initialPaths[i] !== currentPaths[i]) preview.push({ before: initialPaths[i], after: currentPaths[i] });
+    }
+    if (!preview.length) {
+      const names = currentPaths.filter(path => /[^\x00-\x7f]/u.test(path));
+      for (const after of (names.length ? names : currentPaths).slice(0, 3)) preview.push({ after });
+    }
+    self.postMessage({ type: 'copy', ...copy, preview });
+    return;
+  }
   let next = currentPaths, nextPlan = plan, loaded;
   let earlier = baseline, align = aligned;
   const prefix = data.prefix ?? activePrefix;
@@ -1035,11 +1297,12 @@ self.onmessage = event => respond(event.data).catch(error => {
 <script type="module">
 const exampleList = "README.md\ndocs/specifications/archive/APR-SPEC.md\ndocs/specifications/archive/apr-spec.md\npython/xnvme-core/aux/patch_ctypes_bindings.py\nassets/Café.svg\nassets/Café.svg\nTests/setup.js\ntests/rules.js\nrelease/plan?.txt\nsrc/index.js\n";
 const encodingBytes = [80,75,3,4,20,0,0,0,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0,0,214,208,206,196,46,116,120,116,80,75,3,4,20,0,0,8,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,10,0,0,0,231,155,174,229,189,149,46,116,120,116,80,75,1,2,20,0,20,0,0,0,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,214,208,206,196,46,116,120,116,80,75,1,2,20,0,20,0,0,8,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,10,0,0,0,0,0,0,0,0,0,0,0,0,0,38,0,0,0,231,155,174,229,189,149,46,116,120,116,80,75,5,6,0,0,0,0,2,0,2,0,110,0,0,0,78,0,0,0,0,0];
+const copyBytes = [80,75,3,4,20,0,0,8,0,0,0,0,33,88,25,192,243,173,91,0,0,0,91,0,0,0,13,0,0,0,100,111,99,115,47,103,117,105,100,101,46,109,100,35,32,231,172,172,228,184,128,228,187,189,230,150,135,230,161,163,32,47,32,70,105,114,115,116,32,110,111,116,101,10,10,228,191,157,231,149,153,229,142,159,230,157,165,231,154,132,229,176,143,229,134,153,230,150,135,228,187,182,229,144,141,227,128,130,10,75,101,101,112,32,116,104,101,32,108,111,119,101,114,99,97,115,101,32,110,97,109,101,46,10,80,75,3,4,20,0,0,8,0,0,0,0,33,88,60,108,208,41,141,0,0,0,141,0,0,0,13,0,0,0,100,111,99,115,47,71,117,105,100,101,46,109,100,35,32,231,172,172,228,186,140,228,187,189,230,150,135,230,161,163,32,47,32,83,101,99,111,110,100,32,110,111,116,101,10,10,232,191,153,230,152,175,229,143,166,228,184,128,228,187,189,230,150,135,230,161,163,227,128,130,230,148,185,229,144,141,229,144,142,232,175,183,230,160,184,229,175,185,228,184,164,228,187,189,229,134,133,229,174,185,227,128,130,10,65,32,100,105,115,116,105,110,99,116,32,110,111,116,101,46,32,67,104,101,99,107,32,98,111,116,104,32,102,105,108,101,115,32,97,102,116,101,114,32,114,101,110,97,109,105,110,103,46,10,80,75,1,2,20,0,20,0,0,8,0,0,0,0,33,88,25,192,243,173,91,0,0,0,91,0,0,0,13,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,100,111,99,115,47,103,117,105,100,101,46,109,100,80,75,1,2,20,0,20,0,0,8,0,0,0,0,33,88,60,108,208,41,141,0,0,0,141,0,0,0,13,0,0,0,0,0,0,0,0,0,0,0,0,0,134,0,0,0,100,111,99,115,47,71,117,105,100,101,46,109,100,80,75,5,6,0,0,0,0,2,0,2,0,118,0,0,0,62,1,0,0,0,0];
 const demoBefore = "bundle-1.0/README.md\nbundle-1.0/docs/guide.md\nbundle-1.0/assets/aux/icon.svg\n", demoAfter = "bundle-1.1/README.md\nbundle-1.1/docs/guide.md\nbundle-1.1/assets/aux/icon.svg\nbundle-1.1/docs/Guide.md\n";
 const lessons = {"case":"docs/guide.md\ndocs/Guide.md","device":"assets/aux/icon.svg\nassets/aux/font.otf","time":"截图 14:30.png\n截图 14-30.png","unicode":"img/Café.svg\nimg/Café.svg"};
 // src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -1590,6 +1853,18 @@ function exitStatus(report, failOn = 'error') {
 }
 
 // web/search.mjs
+// Keep ordinary file names recognizable when several copies are downloaded.
+// Never suggest a path, an invisible name or the original name itself.
+function zipCopyName(original) {
+  const fallback = 'treeferry-utf8.zip';
+  if (typeof original !== 'string' || !/\.zip$/iu.test(original)) return fallback;
+  const stem = original.slice(0, -4);
+  if (!stem || stem.startsWith('.') || !stem.isWellFormed() || stem.length > 90 ||
+      /[\/\\\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/u.test(stem)) return fallback;
+  const name = stem + (/-utf8$/iu.test(stem) ? '-2.zip' : '-utf8.zip');
+  return audit([name]).findings.length ? fallback : name;
+}
+
 // Search the spelling a reader sees. Never replace the actual path passed to
 // the worker. Decomposition also lets a short query like "Cafe" find "Café".
 const searchKey = value => value.toLowerCase().normalize('NFD');
@@ -1620,8 +1895,10 @@ const defaultOptions = Object.freeze({ prefix: 32, encoding: 'auto' });
 
 function prepareLoad(source, name, earlier, options) {
   const encodingDemo = source.kind === 'zip' && source.example === true;
-  const demo = source.kind === 'sample' || encodingDemo;
+  const copyDemo = source.kind === 'zip' && source.example === 'case';
+  const demo = source.kind === 'sample' || encodingDemo || copyDemo;
   const pending = { kind: source.kind, name, encodingDemo };
+  if (copyDemo) pending.copyDemo = true;
   if (demo) pending.previousOptions = options;
   const message = { type: 'load', source, earlier, align: Boolean(earlier), ...(demo ? defaultOptions : options) };
   return { pending, message };
@@ -1675,6 +1952,10 @@ const labels = {
   footer: ['适用于 Windows、macOS 和 Linux', 'Windows, macOS and Linux'],
   back: ['重新选择', 'New scan'],
   download: ['导出报告', 'Export report'],
+  saveCopy: ['另存 ZIP', 'Save ZIP copy'],
+  copyHead: ['同名的两份文档，都能留下吗？', 'Can you keep both documents?'],
+  copyHelp: ['给其中一份改名，再下载两份都保留的 ZIP 副本。', 'Rename one file and download a ZIP containing both.'],
+  copySample: ['试改并另存', 'Try saving a copy'],
   undo: ['撤销一步', 'Undo'],
   reset: ['全部还原', 'Reset all'],
   simulation: ['改名仅供预览，原文件保持不变。', 'Preview only. Your files remain unchanged.'],
@@ -1726,6 +2007,8 @@ function errorBox(message) {
 }
 function help() {
   dialog(label('help'),
+    el('h3', tr('怎样另存 ZIP', 'Save a separate ZIP')),
+    el('p', tr('打开普通 .zip，核对编码，试改到全部问题消失，再点「另存 ZIP」。支持 128 MiB 以内的普通 ZIP32，最多 5,000 条路径、标称解压后不超过 512 MiB。只支持存储和 Deflate。链接、加密与特殊格式只能检查。', 'Open a .zip, confirm the encoding and resolve all findings before selecting Save ZIP copy. Ordinary stored or Deflate ZIP32 only. Maximum 128 MiB, 5,000 entries and 512 MiB declared contents. Links, encryption and special formats are scan-only.')),
     el('h3', tr('从哪里开始', 'Choose a source')),
     el('p', tr('选择 ZIP、纯文本清单或本地文件夹。清单每行一条相对路径，用 / 分隔。目录以 / 结尾。也可以直接读取 git ls-files -z 生成的 UTF-8 清单。', 'Choose a ZIP, a text file or a folder. Use one relative path per line, with / between parts and a final / for directories. UTF-8 output from git ls-files -z also works.')),
     el('h3', tr('为什么推荐 ZIP 或 Git 清单', 'Why prefer a ZIP or Git list?')),
@@ -1797,18 +2080,58 @@ function showPlan() {
   dialog(tr('试改记录', 'Proposed renames'), el('p', label('simulation')), ...steps,
     button(label('download'), () => { closeModal(); exportChoices(); }, 'primary'));
 }
+function saveBlob(blob, name) {
+  const link = el('a');
+  link.download = name;
+  link.href = URL.createObjectURL(blob);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+function previewCopy(copy) {
+  const preview = el('div', undefined, 'copyPreview');
+  for (const { before, after } of copy.preview) {
+    const row = el('div', undefined, 'step');
+    if (before) row.append(el('code', displayPath(before)));
+    row.append(el('code', (before ? '→ ' : '') + displayPath(after)));
+    preview.append(row);
+  }
+  const encodings = report.zip.legacyEncodings;
+  const hint = encodings.length
+    ? tr('本次按 ' + encodings.join('、').toUpperCase() + ' 读取未标注的名称。若仍有乱码，请返回「检查选项」核对编码。',
+      'Unmarked names were read as ' + encodings.join(', ').toUpperCase() + '. If names look wrong, check Options before saving.')
+    : tr('请先核对名称。副本使用 UTF-8，原包保持不变。', 'Check the names first. This copy uses UTF-8. The original stays unchanged.');
+  const name = zipCopyName(activeSource.name);
+  const save = button(tr('下载 UTF-8 副本', 'Download UTF-8 copy'), () => {
+    saveBlob(copy.blob, name);
+    closeModal();
+  }, 'primary');
+  dialog(label('saveCopy'),
+    el('p', copy.renamed
+      ? tr('已复查全部 ' + pretty(copy.entries) + ' 条路径，其中 ' + pretty(copy.renamed) + ' 条已改名。',
+        'Checked all ' + pretty(copy.entries) + ' entries. Names changed for ' + pretty(copy.renamed) + '.')
+      : tr('已复查全部 ' + pretty(copy.entries) + ' 条路径。副本会按当前显示的名称写入 UTF-8。',
+        'Checked all ' + pretty(copy.entries) + ' entries. The copy uses the displayed names, encoded in UTF-8.')),
+    el('h3', tr('名称预览', 'Name preview')), preview, el('p', hint),
+    el('p', tr('副本包含当前 ZIP 的全部文件。压缩数据不变，文档内的链接不会更新。注释和扩展字段会移除。未验证文件内容或解压安全性，签名包请从源文件重建。',
+      'Includes all current files with their original compressed data. Links inside files stay unchanged. Comments and extra fields are omitted. Contents and extraction safety are not checked. Rebuild signed packages at source.'), 'note'),
+    el('p', tr('另存为 ', 'Save as ') + displayPath(name), 'note'),
+    save, button(tr('返回检查', 'Back to scan'), closeModal));
+  // Do not retain the generated archive after Escape, Cancel or Download.
+  $('modal').addEventListener('close', () => {
+    save.onclick = null;
+    if ($('modalBody').contains(save)) $('modalBody').replaceChildren();
+  }, { once: true });
+}
+
 function exportChoices() {
   function save(format) {
     const md = format === 'md';
     const bytes = md ? markdown(report, lang) : JSON.stringify(report, null, 2) + '\n';
     const blob = new Blob([bytes], { type: md ? 'text/markdown;charset=utf-8' : 'application/json' });
-    const link = el('a');
-    link.download = 'treeferry-' + (report.plan?.length ? 'plan' : 'report') + '.' + format;
-    link.href = URL.createObjectURL(blob);
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    saveBlob(blob, 'treeferry-' + (report.plan?.length ? 'plan' : 'report') + '.' + format);
     closeModal();
   }
   dialog(label('download'),
@@ -1856,6 +2179,7 @@ function send(data) {
     };
     worker.onmessage = ({ data: message }) => {
       setBusy(false);
+      if (message.type === 'copy') return previewCopy(message);
       if (message.type === 'error') {
         if (message.action === 'load') pendingSource = undefined;
         return errorBox(message[lang]);
@@ -1906,6 +2230,10 @@ function tryEncoding() {
   const file = new Blob([new Uint8Array(encodingBytes)], { type: 'application/zip' });
   load({ kind: 'zip', file, example: true }, 'treeferry-encoding.zip');
 }
+function tryZipCopy() {
+  const file = new Blob([new Uint8Array(copyBytes)], { type: 'application/zip' });
+  load({ kind: 'zip', file, example: 'case' }, 'treeferry-notes.zip');
+}
 function chooseFile(file, earlier = false) {
   if (!file) return;
   let kind;
@@ -1949,6 +2277,11 @@ function render() {
   const name = source.name || (source.kind === 'sample' ? tr('示例清单', 'Example list') : tr('粘贴的路径', 'Pasted paths'));
   $('fileTitle').textContent = displayPath(name);
   $('fileTitle').title = displayPath(name);
+  const canCopy = source.kind === 'zip' && /\.zip$/iu.test(name);
+  $('copyZip').hidden = !canCopy;
+  $('copyZip').parentElement.classList.toggle('zipActions', canCopy);
+  $('download').classList.toggle('primary', !canCopy);
+  $('download').classList.toggle('outline', canCopy);
   const { entries, errors, warnings, longest, prefixBudget } = report.summary;
   $('summary').replaceChildren();
   const delta = report.comparison ? tr('项新增', 'new ') : tr('项', '');
@@ -1972,6 +2305,12 @@ function render() {
     $('notices').replaceChildren(el('span', tip), button(action, () => {
       send({ type: 'settings', prefix: options.prefix, encoding: decoded ? 'auto' : 'gb18030' });
     }, 'quiet'));
+  }
+  if (source.copyDemo && !report.comparison) {
+    $('notices').hidden = false;
+    $('notices').textContent = report.findings.length
+      ? tr('两份文档内容不同。先用建议名称「试改并复查」，再另存 ZIP。', 'Two documents, different contents. Preview the suggested rename, then save a ZIP copy.')
+      : tr('两个名称已区分。点「另存 ZIP」下载副本，解压后可看到两份不同的文档。', 'The names are now distinct. Save a ZIP copy and open both notes to compare them.');
   }
   renderComparison();
   $('history').hidden = !report.plan?.length;
@@ -2207,6 +2546,7 @@ $('paste').onclick = paste;
 $('sample').onclick = () => load({ kind: 'sample', text: exampleList });
 $('compareSample').onclick = tryComparison;
 $('encodingSample').onclick = tryEncoding;
+$('renameSample').onclick = tryZipCopy;
 $('compare').onclick = () => $('earlierPicker').click();
 $('earlierPicker').onchange = event => {
   const file = event.target.files[0];
@@ -2218,6 +2558,7 @@ $('undo').onclick = () => send({ type: 'undo' });
 $('reset').onclick = () => confirmPlan(() => send({ type: 'reset' }));
 $('viewPlan').onclick = showPlan;
 $('download').onclick = exportChoices;
+$('copyZip').onclick = () => send({ type: 'copy' });
 $('cancel').onclick = home;
 $('search').oninput = () => { selected = page = 0; filterRows(); };
 for (const event of ['dragover', 'drop']) {
@@ -2238,6 +2579,7 @@ $('drop').ondrop = e => {
 function openExample(key) {
   if (key === 'demo') tryComparison();
   else if (key === 'encoding') tryEncoding();
+  else if (key === 'case') tryZipCopy();
   else if (key) load({ kind: 'sample', text: lessons[key] });
 }
 translate();

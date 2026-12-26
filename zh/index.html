@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>TreeFerry · 检查 Git 和 ZIP 的跨平台文件名冲突</title>
-  <meta name="description" content="在浏览器里找出可能导致 Windows 或 macOS 解压失败、文件重名的路径。比较两版 ZIP，试改文件名并导出报告，不上传原件。">
+  <meta name="description" content="在浏览器里找出可能导致 Windows 或 macOS 解压失败、文件重名的路径。比较两版 ZIP，试改文件名并另存为 UTF-8 副本，不上传原件。">
   <meta name="theme-color" content="#f8f9f2">
   <link rel="canonical" href="https://cjy-cwj.github.io/treeferry/zh/">
   <link rel="alternate" hreflang="zh-Hans" href="https://cjy-cwj.github.io/treeferry/zh/">
@@ -14,7 +14,7 @@
   <link rel="alternate" hreflang="x-default" href="https://cjy-cwj.github.io/treeferry/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="TreeFerry · 检查 Git 和 ZIP 的跨平台文件名冲突">
-  <meta property="og:description" content="在浏览器里找出可能导致 Windows 或 macOS 解压失败、文件重名的路径。比较两版 ZIP，试改文件名并导出报告，不上传原件。">
+  <meta property="og:description" content="在浏览器里找出可能导致 Windows 或 macOS 解压失败、文件重名的路径。比较两版 ZIP，试改文件名并另存为 UTF-8 副本，不上传原件。">
   <meta property="og:url" content="https://cjy-cwj.github.io/treeferry/zh/">
   <meta property="og:image" content="https://cjy-cwj.github.io/treeferry/preview-zh.png">
   <meta property="og:image:width" content="1280">
@@ -107,14 +107,14 @@
         <a class="inlineLink" href="https://github.com/cjy-cwj/treeferry/blob/main/docs/cases.md">查看版本与复现方法 ↗</a>
         <div class="skillDownload">
           <a class="inlineLink" href="../TreeFerry.html#zh-encoding">试试看，为什么只有一个文件名乱码？ →</a>
-          <p>用内置 ZIP 切换到 GB18030，看看哪个文件名会变，哪个会保留原来的 UTF-8 写法。</p>
+          <p>切换到 GB18030，看看哪个文件名会变。核对两个中文名，再另存一份 UTF-8 压缩包。</p>
           <a class="inlineLink" href="../treeferry-encoding.zip" download>下载两条路径的示例 ZIP ↓</a>
         </div>
       </div>
     </section>
   </main>
   <footer><div class="wrap foot">
-    <div>TreeFerry v0.3.1 · MIT</div><a href="https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md">反馈误报或漏报 ↗</a>
+    <div>TreeFerry v0.4.0 · MIT</div><a href="https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md">反馈误报或漏报 ↗</a>
     <p>仅检查路径名称。磁盘和解压软件的行为会有差异，结果无法判断压缩包能否安全解压。提交反馈前，请替换路径中的私人信息。</p>
   </div></footer>
 </body>

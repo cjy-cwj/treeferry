@@ -1,8 +1,9 @@
 (() => {
 'use strict';
+const examplePlan = "{\n  \"tool\": \"TreeFerry\",\n  \"version\": \"0.5.0\",\n  \"schema\": 2,\n  \"prefix\": 32,\n  \"summary\": {\n    \"entries\": 2\n  },\n  \"zip\": {\n    \"encoding\": \"auto\",\n    \"legacyEncodings\": []\n  },\n  \"plan\": [\n    {\n      \"from\": \"docs/Guide.md\",\n      \"to\": \"docs/Guide-2.md\",\n      \"affected\": 1\n    }\n  ],\n  \"sourceZip\": {\n    \"bytes\": 458,\n    \"sha256\": \"14c80d7da0a965cb9d21822d436c2e715c11f8668031d9110ef220d5229fd04d\"\n  }\n}\n";
 // src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -433,6 +434,20 @@ const local = (cn, en) => zh ? cn : en;
 const action = byId('preview'), share = byId('share'), message = byId('shareStatus');
 const tabs = document.querySelectorAll('[data-case]');
 let active = 'case', done = false, tip;
+
+// Some in-app browsers preview a static JSON response instead of saving it.
+// The normal href still works without JS and remains available for sharing.
+byId('planDownload').onclick = event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = document.createElement('a');
+  link.download = 'treeferry-notes-plan.json';
+  link.href = URL.createObjectURL(new Blob([examplePlan], { type: 'application/json' }));
+  event.preventDefault();
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+};
 
 function demoPath(path, part, points) {
   const line = document.createElement('code');

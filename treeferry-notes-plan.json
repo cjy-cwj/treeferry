@@ -1,0 +1,24 @@
+{
+  "tool": "TreeFerry",
+  "version": "0.5.0",
+  "schema": 2,
+  "prefix": 32,
+  "summary": {
+    "entries": 2
+  },
+  "zip": {
+    "encoding": "auto",
+    "legacyEncodings": []
+  },
+  "plan": [
+    {
+      "from": "docs/Guide.md",
+      "to": "docs/Guide-2.md",
+      "affected": 1
+    }
+  ],
+  "sourceZip": {
+    "bytes": 458,
+    "sha256": "14c80d7da0a965cb9d21822d436c2e715c11f8668031d9110ef220d5229fd04d"
+  }
+}

@@ -42,7 +42,7 @@
         <p>文件名只差一个大写字母，换台电脑就可能重名。解压 ZIP 或检出 Git 仓库之前，先找出冲突，再试试怎么改名。</p>
         <div class="ctas">
           <a class="action" href="../TreeFerry.html#zh">检查自己的文件 <span aria-hidden="true">→</span></a>
-          <a class="download" href="../TreeFerry.html" download="TreeFerry.html">下载离线版 <span aria-hidden="true">↓</span></a>
+          <a class="download" href="https://github.com/cjy-cwj/treeferry/releases/download/v0.5.0/TreeFerry.html" rel="noreferrer">下载离线版 <span aria-hidden="true">↓</span></a>
         </div>
         <div class="local">
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
@@ -114,7 +114,7 @@
         <div class="terminal"><code id="command">node bin/treeferry.mjs --list examples/after.txt --base-list examples/before.txt --align-roots --fail-on never --lang zh</code><button id="copy" type="button">复制</button></div>
         <a href="https://github.com/cjy-cwj/treeferry/blob/main/examples/pull-request.yml" class="inlineLink">给拉取请求加上自动检查 ↗</a>
         <div class="skillDownload">
-          <a href="../treeferry-skill.zip" class="inlineLink" download>下载 TreeFerry Skill ↓</a>
+          <a href="https://github.com/cjy-cwj/treeferry/releases/download/v0.5.0/treeferry-skill.zip" class="inlineLink" rel="noreferrer">下载 TreeFerry Skill ↓</a>
           <p>把解压出的 treeferry 文件夹放到项目的 .agents/skills/ 下。Codex CLI 输入 $treeferry，DeepSeek Harness 输入 /treeferry。需要 Node.js 22 或以上版本。</p>
         </div>
       </div>
@@ -132,6 +132,10 @@
   </main>
   <footer><div class="wrap foot">
     <div>TreeFerry v0.5.0 · MIT</div><a href="https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md">反馈误报或漏报 ↗</a>
+    <div class="mirrors"><span>GitHub Pages 备用下载</span>
+      <a href="../TreeFerry.html" download="TreeFerry.html">离线网页 ↓</a>
+      <a href="../treeferry-skill.zip" download>Skill ZIP ↓</a>
+    </div>
     <p>仅检查路径名称。磁盘和解压软件的行为会有差异，结果无法判断压缩包能否安全解压。提交反馈前，请替换路径中的私人信息。</p>
   </div></footer>
 </body>

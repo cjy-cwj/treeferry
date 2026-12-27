@@ -113,6 +113,8 @@ h2{font-size:clamp(26px,3vw,38px);line-height:1.25;letter-spacing:-.04em}
 .terminal button{color:var(--green);flex:none;padding:6px}
 .foot{flex-wrap:wrap;color:var(--muted);border-top:1px solid var(--rule);padding:25px 0 39px;font-size:14px;gap:12px}
 .foot p{width:100%;font-size:13px}
+.mirrors{display:flex;align-items:baseline;gap:8px 18px;flex-wrap:wrap;width:100%}
+.mirrors a{padding-block:5px;color:var(--green);text-decoration:underline;text-underline-offset:4px}
 @media(max-width:980px){
   .wrap{width:92%}.hero,.duo,.bottom{gap:5%}.copy p{font-size:16px}.tabs button{padding:10px 5px;font-size:13px}
   .ctas{gap:16px;font-size:14px}.action{padding:15px}.panel{padding:19px}.finding strong{font-size:16px}
@@ -139,6 +141,7 @@ h2{font-size:clamp(26px,3vw,38px);line-height:1.25;letter-spacing:-.04em}
   .chHead{font-size:14px}.inlineLink{margin-top:14px}.bottom h2{font-size:24px}
 }
 @media(max-width:400px){
+  .mirrors{row-gap:2px}.mirrors span{flex-basis:100%}
   .rename{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;justify-items:start}
   .rename code:first-child{grid-column:1/-1}
   .planLinks a{width:100%;text-align:center}

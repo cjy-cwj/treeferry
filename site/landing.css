@@ -92,6 +92,20 @@ h2{font-size:clamp(26px,3vw,38px);line-height:1.25;letter-spacing:-.04em}
 .total{border-top:1px solid #396258;margin-top:10px;padding:15px 0 0;flex-wrap:wrap}
 .total span{font-size:16px;font-weight:650;color:white}
 .bottom{padding:72px 0;align-items:start;grid-template-columns:1.08fr .92fr}
+.resume{padding:62px 0;display:grid;grid-template-columns:1fr 1.12fr;gap:7%;align-items:center;border-bottom:1px solid var(--rule)}
+.resume h2{margin:14px 0;text-wrap:balance}
+.resume p{color:var(--muted);font-size:17px;line-height:1.7}
+.planDemo{padding:25px 28px;min-width:0;border-radius:16px;background:white;border:1px solid var(--rule)}
+.planDemo h3{font-size:19px;line-height:1.35;margin:0}
+.planDemo p{font-size:15px}
+.rename,.planLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rename{margin:15px 0;line-height:1.55;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.rename code:last-child{color:var(--green);background:#e7f4e9;padding:3px 7px;border-radius:5px}
+.planLinks{margin-top:18px}
+.planLinks a{padding:9px 13px;border-radius:8px;background:var(--green);font-size:14px;color:#fff}
+.planLinks a+a{background:#e7f4e9;color:var(--green)}
+.planLinks a:hover{text-decoration:underline;text-underline-offset:3px}
+.planDemo .inlineLink{margin-top:14px;font-size:14px}
 .bottom h2{font-size:28px;margin-bottom:13px}
 .bottom p{font-size:16px}
 .terminal{background:#e8efe8;padding:14px 16px;gap:13px;margin-top:17px;border-radius:10px;font-size:14px}
@@ -106,6 +120,10 @@ h2{font-size:clamp(26px,3vw,38px);line-height:1.25;letter-spacing:-.04em}
   #paths small{font-size:10px}.changes{padding:18px}.delta{font-size:14px}.delta span{font-size:12px}
 }
 @media(max-width:800px){
+  .resume{grid-template-columns:1fr;gap:22px;padding-block:42px}
+  .resume p{font-size:16px}
+  .planDemo{padding:20px}
+  .planDemo p{font-size:15px}
   .wrap{width:min(89%,575px)}.top{height:70px}.brand{font-size:22px}.brand img{height:33px;width:33px}
   nav{font-size:14px;gap:18px}.docs{display:none}.source{padding:6px 10px}
   .hero,.duo,.bottom{grid-template-columns:1fr;gap:30px;padding:41px 0 51px}
@@ -121,6 +139,9 @@ h2{font-size:clamp(26px,3vw,38px);line-height:1.25;letter-spacing:-.04em}
   .chHead{font-size:14px}.inlineLink{margin-top:14px}.bottom h2{font-size:24px}
 }
 @media(max-width:400px){
+  .rename{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;justify-items:start}
+  .rename code:first-child{grid-column:1/-1}
+  .planLinks a{width:100%;text-align:center}
   :lang(en) .tabs button{flex-basis:42%}
   .wrap{width:91%}.hero{padding-top:30px}.panel{padding:14px}.tabs button{font-size:12px;padding:9px 4px}
   .ctas{gap:9px 13px}.action{padding:14px 13px;gap:7px}.changes{padding:13px}

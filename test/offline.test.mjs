@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createContext, Script } from 'node:vm';
+import { webcrypto } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { audit, parseList, suggestName } from '../src/audit.mjs';
 import { markdown } from '../src/report.mjs';
@@ -17,11 +18,11 @@ const settings = { prefix: 32, encoding: 'auto' };
 
 // Run the code shipped inside the standalone page, including its state machine.
 // There is no browser download, filesystem API or network API in this context.
-function createWorker() {
+function createWorker(crypto = webcrypto) {
   const source = html.match(/<script type="text\/plain" id="worker-src">([\s\S]*?)<\/script>/u)[1];
   const messages = [];
   const self = { postMessage: obj => messages.push(structuredClone(obj)) };
-  const scope = createContext({ self, TextDecoder, TextEncoder, Blob });
+  const scope = createContext({ self, TextDecoder, TextEncoder, Blob, crypto });
   new Script(source).runInContext(scope);
   return async data => {
     await self.onmessage({ data });
@@ -179,6 +180,119 @@ test('the worker copies the selected encoding and current plan without mutating 
   assert.deepEqual((await readZip(copy.blob)).paths, changed.paths);
   assert.deepEqual((await send({ type: 'undo' })).paths, ['中文.txt', '目录.txt']);
   assert.deepEqual((await readZip(file, { encoding: 'gb18030' })).paths, ['中文.txt', '目录.txt']);
+});
+
+test('plan preview is reversible, rechecks all paths and commits only its own reviewed steps', async () => {
+  const send = createWorker();
+  const raw = archive(new Map([['aux/a.txt','a'], ['aux/b.txt','b'], ['n.txt','c'], ['secret.txt','d']]));
+  const source = { kind: 'zip', file: new Blob([raw]) };
+  const original = await send({ type: 'load', ...settings, source, prefix: 9 });
+  assert.equal((await send({ type: 'savePlan' })).type, 'error');
+  const first = await send({ type: 'rename', from: 'aux/', name: 'docs' });
+  const second = await send({ type: 'rename', from: 'docs/a.txt', name: 'one.txt' });
+  const saved = await send({ type: 'savePlan', plan: [], prefix: 261, request: 31 });
+  assert.equal(saved.request, 31);
+  assert.equal(saved.type, 'savePlan');
+  assert.doesNotMatch(saved.json, /secret\.txt|"findings"|"comparison"/u);
+  const json = JSON.parse(saved.json);
+  assert.deepEqual(json.plan, second.report.plan);
+  assert.equal(json.prefix, 9);
+  assert.deepEqual(json.zip, { encoding: 'auto', legacyEncodings: [] });
+  const file = new Blob([saved.json]);
+  const pick = () => send({ type: 'previewPlan', file });
+  const earlier = { kind: 'sample', text: 'aux/a.txt\naux/b.txt' };
+  await send({ type: 'load', source, earlier, ...settings });
+  const current = await send({ type: 'rename', from: 'n.txt', name: 'mine.txt' });
+  assert.equal(current.report.comparison.ignored, 1);
+  const preview = await pick();
+  assert.equal(preview.type, 'previewPlan');
+  assert.deepEqual(preview.summary, second.report.summary);
+  assert.equal(preview.prefix, 9);
+  assert.equal(preview.legacy, false);
+  await send({ type: 'discardPlan' });
+  assert.equal((await send({ type: 'restorePlan', token: preview.token })).type, 'error');
+  const afterCancel = await send({ type: 'settings', ...settings });
+  assert.deepEqual(afterCancel.report, current.report);
+  assert.deepEqual(afterCancel.paths, current.paths);
+  const stale = await pick();
+  const newer = await pick();
+  assert.notEqual(stale.token, newer.token);
+  assert.equal((await send({ type: 'restorePlan', token: stale.token })).type, 'error');
+  const ready = await pick();
+  const result = await send({ type: 'restorePlan', token: ready.token, plan: [], encoding: 'cp437', prefix: 2 });
+  assert.deepEqual(result.report, second.report);
+  assert.deepEqual(result.paths, second.paths);
+  assert.equal(result.report.comparison, undefined);
+  assert.equal(result.encoding, 'auto');
+  assert.equal((await send({ type: 'restorePlan', token: ready.token })).type, 'error');
+  const output = await send({ type: 'copy' });
+  assert.equal(output.renamed, 2);
+  assert.deepEqual((await readZip(output.blob)).paths, second.paths);
+  assert.deepEqual((await send({ type: 'undo' })).report, first.report);
+  assert.deepEqual((await send({ type: 'reset' })).report, original.report);
+  assert.deepEqual(Buffer.from(await source.file.arrayBuffer()), raw);
+});
+
+test('wrong ZIP, edited destinations and invented counts cannot replace the active plan', async () => {
+  const send = createWorker();
+  const source = value => ({ kind: 'zip', file: new Blob([archive(new Map([['notes.txt',value],['aux/a.txt','a']]))]) });
+  await send({ type: 'load', source: source('old'), ...settings });
+  await send({ type: 'rename', from: 'notes.txt', name: 'old.txt' });
+  const saved = JSON.parse((await send({ type: 'savePlan' })).json);
+  const preview = data => send({ type: 'previewPlan', file: new Blob([JSON.stringify(data)]) });
+  const hidden = await preview({ ...saved, summary: { entries: 2, errors: 0 }, findings: [] });
+  assert.equal(hidden.summary.errors, 1);
+  const change = saved.plan[0];
+  for (const bad of [
+    { ...saved, summary: { entries: 3 } }, { ...saved, zip: { encoding: 'auto', legacyEncodings: ['utf8'] } },
+    ...[{ to: '../new.txt' },{ to: 'elsewhere/to.txt' },{ affected: 2 },{ from: 'missing.txt' }].map(edit =>
+      ({ ...saved, plan: [{ ...change, ...edit }] }))
+  ]) assert.equal((await preview(bad)).type, 'error');
+  const token = (await preview(saved)).token;
+  await send({ type: 'load', source: source('new'), ...settings });
+  assert.equal((await send({ type: 'restorePlan', token })).type, 'error');
+  const mine = await send({ type: 'rename', from: 'aux/', name: 'mine' });
+  const bad = await preview(saved);
+  assert.equal(bad.type, 'error');
+  assert.match(bad.zh, /内容不一致/u);
+  assert.deepEqual((await readZip((await send({ type: 'copy' })).blob)).paths, mine.paths);
+  await send({ type: 'load', source: { kind: 'sample', text: 'notes.txt' }, ...settings });
+  assert.equal((await preview(saved)).type, 'error');
+  assert.equal((await send({ type: 'savePlan' })).type, 'error');
+});
+
+test('plans restore GB18030, prefix and undo history. Legacy requires a separate acknowledgement', async () => {
+  const send = createWorker();
+  const source = { kind: 'zip', file: new Blob([encodingExample()]) };
+  await send({ type: 'load', source, prefix: 7, encoding: 'gb18030' });
+  const original = await send({ type: 'rename', from: '中文.txt', name: '报告.txt' });
+  const json = (await send({ type: 'savePlan' })).json;
+  const legacy = new Blob([JSON.stringify({ ...original.report, version: '0.4.0' })]);
+  for (const file of [new Blob([json]), legacy]) {
+    await send({ type: 'load', source, ...settings });
+    const preview = () => send({ type: 'previewPlan', file });
+    const pick = await preview();
+    assert.equal(pick.legacy, file === legacy);
+    assert.equal(pick.encoding, 'gb18030');
+    if (pick.legacy) assert.equal((await send({ type: 'restorePlan', token: pick.token })).type, 'error');
+    const restored = await send({ type: 'restorePlan', token: (await preview()).token, reviewedLegacy: pick.legacy });
+    assert.deepEqual(restored.report, original.report);
+    assert.equal(restored.encoding, 'gb18030');
+    assert.equal((await send({ type: 'savePlan' })).json, json);
+    assert.deepEqual((await send({ type: 'undo' })).paths, ['中文.txt','目录.txt']);
+  }
+});
+
+test('unavailable Web Crypto affects only plan checks, leaving scans, reports, edits and ZIP copies usable', async () => {
+  const send = createWorker(null);
+  const source = { kind: 'zip', file: new Blob([encodingExample()]) };
+  await send({ type: 'load', source, ...settings, encoding: 'gb18030' });
+  const current = await send({ type: 'rename', from: '中文.txt', name: '文档.txt' });
+  const denied = await send({ type: 'savePlan' });
+  assert.equal(denied.type, 'error');
+  assert.match(denied.en, /HTTPS/u);
+  assert.deepEqual((await readZip((await send({ type: 'copy' })).blob)).paths, current.paths);
+  assert.deepEqual((await send({ type: 'undo' })).paths, ['中文.txt','目录.txt']);
 });
 
 test('comparison cannot hide a copy blocker, and a list never retains the previous ZIP', async () => {

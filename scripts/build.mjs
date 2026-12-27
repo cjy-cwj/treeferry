@@ -6,7 +6,7 @@ import { root, read, pack } from './pack.mjs';
 const parts = {
   VERSION,
   STYLE: await read('web/style.css'),
-  WORKER: await pack(['src/rules.mjs', 'src/audit.mjs', 'src/zip.mjs', 'src/copy.mjs', 'web/worker.mjs']),
+  WORKER: await pack(['src/rules.mjs', 'src/audit.mjs', 'src/zip.mjs', 'src/copy.mjs', 'src/proposal.mjs', 'web/worker.mjs']),
   SAMPLE: JSON.stringify(await read('examples/windows-and-macos.txt')).replaceAll('<', '\\u003c'),
   ZIPBYTES: JSON.stringify([...encodingExample()]),
   COPYDEMO: JSON.stringify([...renameExample()]),

@@ -170,6 +170,12 @@ function endOfCopy(count, directoryLength, offset) {
   return bytes;
 }
 
+export function replayProposal(index, { plan, expectedCount, expectedEncodings }) {
+  if (expectedCount !== undefined && expectedCount !== index.paths.length) throw staleProposal();
+  if (expectedEncodings && !sameNames(index.info.legacyEncodings, expectedEncodings)) throw staleProposal();
+  return proposalNames(index.paths, plan);
+}
+
 export async function copyZip(blob, {
   encoding = 'auto', prefix = 32, plan = [], expectedSource, expectedPaths, expectedCount, expectedEncodings
 } = {}) {
@@ -177,10 +183,8 @@ export async function copyZip(blob, {
   const index = await zipIndex(blob, { encoding });
   if (!index.classic || !index.paths.length || index.info.links) throw unsupportedCopy();
   if (index.paths.length > COPY_LIMITS.entries) throw copyTooLarge();
-  if (expectedCount !== undefined && expectedCount !== index.paths.length) throw staleProposal();
-  if (expectedEncodings && !sameNames(index.info.legacyEncodings, expectedEncodings)) throw staleProposal();
   if (expectedSource && !sameNames(index.paths, expectedSource)) throw staleProposal();
-  const paths = proposalNames(index.paths, plan);
+  const paths = replayProposal(index, { plan, expectedCount, expectedEncodings });
   if (expectedPaths && !sameNames(paths, expectedPaths)) throw staleProposal();
   // Recheck every entry, including earlier findings hidden by comparison mode.
   const check = audit(paths, { prefix });
@@ -211,7 +215,9 @@ export async function copyZip(blob, {
     length += central.length + rec.name.length;
     if (paths[rec.i] !== index.paths[rec.i]) renamed++;
   }
-  if (offset + length + 22 > COPY_LIMITS.archive) throw copyTooLarge();
+  if (offset + length + 22 > COPY_LIMITS.archive) throw problem(
+    'The UTF-8 copy would exceed 128 MiB. Try shorter names or split the source ZIP.',
+    '改名或转换为 UTF-8 后，副本将超过 128 MiB。请缩短文件名或拆分原包。');
   const end = endOfCopy(records.length, length, offset);
   const result = new Blob([...body, ...directory.flat(), end], { type: 'application/zip' });
   requireCopy(result.size === offset + length + end.length);

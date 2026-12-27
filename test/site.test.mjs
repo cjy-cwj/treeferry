@@ -6,7 +6,9 @@ import { siteFiles } from '../scripts/site.mjs';
 import { runDemo, demos } from '../site/demos.mjs';
 import { suggestName } from '../src/audit.mjs';
 import { readZip } from '../src/zip.mjs';
-import { archive, encodingExample } from '../scripts/skill-archive.mjs';
+import { archive, encodingExample, renameExample } from '../scripts/skill-archive.mjs';
+import { readProposal } from '../src/proposal.mjs';
+import { copyZip } from '../src/copy.mjs';
 
 test('each public example demonstrates one real finding and a working rename', () => {
   for (const key of Object.keys(demos)) {
@@ -33,6 +35,21 @@ test('the downloadable sample uses the same bytes as the built-in ZIP, separate 
   assert.ok(skill.paths.every(path => path.startsWith('treeferry/')));
 });
 
+test('the public one-step plan fits the embedded ZIP and keeps both notes in a copy', async () => {
+  const files = await siteFiles();
+  const zip = files.get('treeferry-notes.zip');
+  assert.deepEqual(zip, renameExample());
+  const original = new Blob([zip]);
+  const json = new Blob([files.get('treeferry-notes-plan.json')]);
+  const embedded = files.get('landing.js').match(/^const examplePlan = (.*);$/mu);
+  assert.equal(JSON.parse(embedded[1]), await json.text());
+  const options = await readProposal(json, original);
+  const copy = await copyZip(original, options);
+  assert.equal(copy.renamed, 1);
+  assert.deepEqual((await readZip(copy.blob)).paths, ['docs/guide.md','docs/Guide-2.md']);
+  await assert.rejects(readProposal(json, new Blob([encodingExample()])), /different ZIP/u);
+});
+
 test('the two public pages link to one self-contained artifact with no third-party resources', async () => {
   const files = await siteFiles();
   const site = 'https://cjy-cwj.github.io/treeferry/';
@@ -48,6 +65,8 @@ test('the two public pages link to one self-contained artifact with no third-par
     assert.ok(html.includes('TreeFerry.html#' + lang + '-case'));
     assert.ok(html.includes('TreeFerry.html#' + lang + '-encoding'));
     assert.ok(html.includes('treeferry-encoding.zip" download'));
+    assert.ok(html.includes('treeferry-notes.zip" download'));
+    assert.ok(html.includes('treeferry-notes-plan.json" download="treeferry-notes-plan.json"'));
     assert.deepEqual([...html.matchAll(/data-case="([^"]+)"/gu)].map(m => m[1]), Object.keys(demos));
     assert.ok(html.includes('id="openExample"'));
     for (const [, attr, value] of html.matchAll(/(href|src)="([^"]+)"/gu)) {

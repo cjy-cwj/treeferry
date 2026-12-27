@@ -5,7 +5,8 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encodingExample } from '../scripts/skill-archive.mjs';
+import { archive, encodingExample } from '../scripts/skill-archive.mjs';
+import { bindProposal } from '../src/proposal.mjs';
 import { audit, rehearse } from '../src/audit.mjs';
 import { readZip } from '../src/zip.mjs';
 
@@ -22,7 +23,7 @@ async function fixture(t) {
   const contents = name => readFile(join(cwd, name));
   const original = await readZip(new Blob([src]), { encoding: 'gb18030' });
   const rename = rehearse(original.paths, '中文.txt', '说明.txt');
-  const report = { ...audit(rename.paths), plan: [rename.step], zip: original.info };
+  const report = JSON.parse(await bindProposal({ ...audit(rename.paths), plan: [rename.step], zip: original.info }, new Blob([src])));
   return { cwd, src, run, write, contents, report };
 }
 
@@ -50,6 +51,37 @@ test('copy CLI replays a JSON proposal using the encoding recorded by the browse
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /renamed 1/u);
   assert.deepEqual((await readZip(new Blob([await contents('a.zip')]))).paths, ['说明.txt','目录.txt']);
+});
+
+test('the CLI refuses same-size replacements, renamed payloads and unbound plans before opening the output', async t => {
+  const { run, write, cwd, contents } = await fixture(t);
+  const sample = (name, value) => archive(new Map([['notes.txt',value],[name,'one']]));
+  const bytes = sample('blue.txt','old');
+  const blob = new Blob([bytes]);
+  const { paths, info } = await readZip(blob);
+  const change = rehearse(paths, 'notes.txt', 'minutes.txt');
+  const legacy = { ...audit(change.paths), zip: info, plan: [change.step], version: '0.4.0' };
+  await write('plan.json', JSON.parse(await bindProposal(legacy, blob)));
+  const args = ['--zip','other.zip','--out','output.zip','--plan','plan.json'];
+  for (const replacement of [sample('rose.txt','old'),sample('blue.txt','new')]) {
+    assert.equal(replacement.length, bytes.length);
+    await writeFile(join(cwd, 'other.zip'), replacement);
+    const r = run(...args);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /different ZIP/u);
+    assert.deepEqual(await contents('other.zip'), replacement);
+    assert.ok(!(await readdir(cwd)).includes('output.zip'));
+  }
+  await writeFile(join(cwd, 'other.zip'), bytes);
+  await write('plan.json', legacy);
+  const rejected = run(...args, '--lang','zh');
+  assert.equal(rejected.status, 2);
+  assert.match(rejected.stderr, /旧方案/u);
+  assert.ok(!(await readdir(cwd)).includes('output.zip'));
+  await write('plan.json', JSON.parse(await bindProposal(legacy, blob)));
+  const copied = run(...args);
+  assert.equal(copied.status, 0, copied.stderr);
+  assert.deepEqual((await readZip(new Blob([await contents('output.zip')]))).paths, change.paths);
 });
 
 test('bad plans, mismatched scans, non-ZIP extensions and contradictory flags write nothing', async t => {

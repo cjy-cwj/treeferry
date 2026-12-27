@@ -3,7 +3,10 @@ import { pathToFileURL } from 'node:url';
 import { VERSION } from '../src/rules.mjs';
 import { pack, read, root } from './pack.mjs';
 import { checkSkill, skillSources } from './build-skill.mjs';
-import { archive, encodingExample } from './skill-archive.mjs';
+import { archive, encodingExample, renameExample } from './skill-archive.mjs';
+import { audit, rehearse } from '../src/audit.mjs';
+import { readZip } from '../src/zip.mjs';
+import { bindProposal } from '../src/proposal.mjs';
 
 const base = 'https://cjy-cwj.github.io/treeferry/';
 const repo = 'https://github.com/cjy-cwj/treeferry';
@@ -18,14 +21,21 @@ export async function siteFiles() {
   const template = await read('site/index.html');
   const translations = JSON.parse(await read('site/content.json'));
   const js = await pack(['src/rules.mjs', 'src/audit.mjs', 'site/demos.mjs', 'site/landing.mjs']);
+  const notes = renameExample();
+  const original = new Blob([notes]);
+  const { paths, info } = await readZip(original);
+  const renamed = rehearse(paths, 'docs/Guide.md', 'Guide-2.md');
+  const plan = await bindProposal({ ...audit(renamed.paths), zip: info, plan: [renamed.step] }, original);
   const files = new Map([
     ['.nojekyll', ''],
     ['TreeFerry.html', await read('TreeFerry.html')],
     ['treeferry-skill.zip', archive(standalone)],
     ['treeferry-encoding.zip', encodingExample()],
+    ['treeferry-notes.zip', notes],
+    ['treeferry-notes-plan.json', plan],
     ['LICENSE', await read('LICENSE')],
     ['landing.css', await read('site/landing.css')],
-    ['landing.js', "(() => {\n'use strict';\n" + js + '})();\n'],
+    ['landing.js', "(() => {\n'use strict';\nconst examplePlan = " + JSON.stringify(plan) + ';\n' + js + '})();\n'],
     ['mark.svg', await read('site/mark.svg')],
     ['sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
       '<url><loc>' + base + '</loc></url><url><loc>' + base + 'zh/</loc></url></urlset>\n']

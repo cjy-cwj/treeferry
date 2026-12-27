@@ -50,6 +50,9 @@ const labels = {
   footer: ['适用于 Windows、macOS 和 Linux', 'Windows, macOS and Linux'],
   back: ['重新选择', 'New scan'],
   download: ['导出报告', 'Export report'],
+  reportsPlans: ['报告与方案', 'Reports & plans'],
+  savePlan: ['保存试改方案', 'Save rename plan'],
+  openPlan: ['从 JSON 恢复方案', 'Open saved plan'],
   saveCopy: ['另存 ZIP', 'Save ZIP copy'],
   copyHead: ['同名的两份文档，都能留下吗？', 'Can you keep both documents?'],
   copyHelp: ['给其中一份改名，再下载两份都保留的 ZIP 副本。', 'Rename one file and download a ZIP containing both.'],
@@ -71,6 +74,7 @@ const languageName = value => value === 'auto' ? tr('自动识别', 'Auto') : va
 let options = defaultOptions;
 let worker, activeSource, pendingSource, report, paths = [], tab = 'all', selected = 0, page = 0, filtered = [];
 let busyTimer, toastTimer, earlierName, roots;
+let requestId = 0, operation, previewToken;
 const pageSize = 40;
 const mobile = () => matchMedia('(max-width:760px)').matches;
 
@@ -98,21 +102,38 @@ function dialog(title, ...children) {
   $('modalTitle').textContent = title;
   $('modalBody').replaceChildren(...children);
   $('modal').showModal();
+  $('modal').scrollTop = 0;
 }
-function closeModal() { $('modal').close(); }
+function abandonPreview() {
+  if (previewToken !== undefined) worker?.postMessage({ type: 'discardPlan' });
+  previewToken = undefined;
+}
+function closeModal() {
+  abandonPreview();
+  $('modal').close();
+}
+function focusNote(note) {
+  note.tabIndex = -1;
+  note.focus({ preventScroll: true });
+}
 function errorBox(message) {
-  dialog(tr('暂时无法完成', 'Unable to continue'), el('p', message), button(tr('知道了', 'OK'), closeModal, 'primary'));
+  const note = el('p', message, 'planWarning');
+  note.setAttribute('role', 'alert');
+  dialog(tr('暂时无法完成', 'Unable to continue'), note, button(tr('知道了', 'OK'), closeModal, 'primary'));
+  focusNote(note);
 }
 function help() {
   dialog(label('help'),
+    el('h3', tr('怎么接着上次试改', 'Resume a rename plan')),
+    el('p', tr('打开 .zip 并试改，点「报告与方案」→「保存试改方案」。下次先打开同一份原包，点「报告与方案」→「从 JSON 恢复方案」。整包核对通过后，逐步检查改名，再决定是否恢复。老版本没有原包校验值，需要自己确认。检查报告不能恢复。', 'Open a .zip, preview a rename and use Reports & plans → Save rename plan. Next time, open the same original ZIP and choose Reports & plans → Open saved plan. Review each change after the ZIP check. Older plans require manual verification. Reports cannot be restored.')),
     el('h3', tr('怎样另存 ZIP', 'Save a separate ZIP')),
     el('p', tr('打开普通 .zip，核对编码，试改到全部问题消失，再点「另存 ZIP」。支持 128 MiB 以内的普通 ZIP32，最多 5,000 条路径、标称解压后不超过 512 MiB。只支持存储和 Deflate。链接、加密与特殊格式只能检查。', 'Open a .zip, confirm the encoding and resolve all findings before selecting Save ZIP copy. Ordinary stored or Deflate ZIP32 only. Maximum 128 MiB, 5,000 entries and 512 MiB declared contents. Links, encryption and special formats are scan-only.')),
     el('h3', tr('从哪里开始', 'Choose a source')),
     el('p', tr('选择 ZIP、纯文本清单或本地文件夹。清单每行一条相对路径，用 / 分隔。目录以 / 结尾。也可以直接读取 git ls-files -z 生成的 UTF-8 清单。', 'Choose a ZIP, a text file or a folder. Use one relative path per line, with / between parts and a final / for directories. UTF-8 output from git ls-files -z also works.')),
     el('h3', tr('为什么推荐 ZIP 或 Git 清单', 'Why prefer a ZIP or Git list?')),
-    el('p', tr('已经解压到本机的文件夹可能丢失冲突文件。文件夹模式只检查浏览器列出的文件名，略过 .git 和空目录。ZIP 模式仅读取尾部与目录信息，不解压。', 'Your file system may already have merged names. Folder mode sees the files your browser lists, excluding .git and empty directories. ZIP mode reads the tail and central directory without extracting.')),
+    el('p', tr('已经解压到本机的文件夹可能丢失冲突文件。文件夹模式只检查浏览器列出的文件名，略过 .git 和空目录。常规检查仅读取 ZIP 尾部与目录。保存或核对方案会在本机读取整个原包，另存副本会读取压缩数据，均不解压。', 'Your file system may already have merged names. Folder mode sees the files your browser lists, excluding .git and empty directories. A scan reads the ZIP tail and central directory. Saving or checking plans reads the whole ZIP locally. Saving a copy reads compressed data. Nothing is extracted.')),
     el('h3', tr('如何处理结果', 'Review and rehearse')),
-    el('p', tr('点选问题，填写一个新名字并试改。试改目录时会同步更新下面的路径。导出 Markdown 或 JSON 方案后，在原仓库中自行改名并更新引用。', 'Select a finding and preview a new name. Renaming a folder also updates descendants. Export a Markdown or JSON plan and apply it in your repository, including any references.')),
+    el('p', tr('点选问题，填写一个新名字并试改。试改目录时会同步更新下面的路径。可导出 Markdown 或 JSON 报告，在原仓库中自行改名并更新引用。', 'Select a finding and preview a new name. Renaming a folder also updates descendants. Export a Markdown or JSON report and update the names and references in your repository.')),
     el('h3', label('compareHead')),
     el('p', tr('先检查新版，再选择旧版 ZIP 或清单。默认按完整路径匹配。两个版本各自只有一个外层目录且目录名不同时，可勾选对齐目录。仅在它们代表同一个项目时使用。试改、导出和错误统计都以新版为准。', 'Check the current version, then select an earlier ZIP or list. Paths match exactly by default. If each version has one enclosing folder with a different name, align the folders only if they represent the same project. Previews and exports use current paths.')),
     el('h3', tr('检查范围', 'Scope')),
@@ -165,8 +186,8 @@ function confirmPlan(action) {
     button(tr('放弃方案', 'Discard plan'), () => { closeModal(); action(); }, 'primary'),
     button(tr('取消', 'Cancel'), closeModal));
 }
-function showPlan() {
-  const steps = report.plan.map((step, i) => {
+function stepRows(plan) {
+  return plan.map((step, i) => {
     const row = el('div', undefined, 'step');
     const hint = sourceHint(step.from);
     row.append(el('span', (i + 1) + ' · ' + tr('影响 ' + step.affected + ' 条路径',
@@ -175,8 +196,46 @@ function showPlan() {
     row.append(el('code', '→ ' + displayPath(step.to)));
     return row;
   });
-  dialog(tr('试改记录', 'Proposed renames'), el('p', label('simulation')), ...steps,
-    button(label('download'), () => { closeModal(); exportChoices(); }, 'primary'));
+}
+function showPlan() {
+  dialog(tr('试改记录', 'Proposed renames'), el('p', label('simulation')), ...stepRows(report.plan),
+    button(label(canPlan() ? 'reportsPlans' : 'download'), () => { closeModal(); exportChoices(); }, 'primary'));
+}
+function canPlan() {
+  return activeSource?.kind === 'zip' && /\.zip$/iu.test(activeSource.name);
+}
+function previewRestore(message) {
+  previewToken = message.token;
+  const { entries, errors, warnings } = message.summary;
+  const state = el('p', message.legacy
+    ? tr('旧版方案没有原包校验值。请自行确认这是导出时的原 ZIP，并核对下面每一步。', 'Older plan without a ZIP checksum. Confirm this is the original archive and review every step.')
+    : tr('原 ZIP 的大小和 SHA-256 一致。请核对下面的改名步骤，校验值无法证明方案来源。', 'ZIP size and SHA-256 match. Check each proposed rename. A match cannot verify the author.'),
+    message.legacy ? 'planWarning' : 'planMatch');
+  state.setAttribute('role', message.legacy ? 'alert' : 'status');
+  const info = el('p', tr('恢复后，' + pretty(entries) + ' 条路径有 ' + errors + ' 项错误、' + warnings + ' 项提醒。',
+    'After restore · ' + pretty(entries) + ' entries · ' + errors + ' errors · ' + warnings + ' warnings'));
+  const settings = el('p', tr('根目录预留 ' + message.prefix + ' 个单元 · 编码 ' + languageName(message.encoding),
+    'Root length ' + message.prefix + ' · Encoding ' + languageName(message.encoding)), 'note');
+  const review = el('input');
+  review.type = 'checkbox';
+  const ack = el('label', undefined, 'confirmLegacy');
+  ack.append(review, tr(' 已确认原 ZIP 和全部改名步骤', ' I checked the original ZIP and every step'));
+  const accept = button(tr('恢复 ' + message.plan.length + ' 步试改', 'Restore plan (' + message.plan.length + ')'), () => {
+    const token = previewToken;
+    previewToken = undefined;
+    closeModal();
+    send({ type: 'restorePlan', token, reviewedLegacy: review.checked });
+  }, 'primary');
+  accept.disabled = message.legacy;
+  review.onchange = () => { accept.disabled = !review.checked; };
+  const effects = [tr('仅更新预览，不会写入文件。', 'Updates the preview only. No files are written.')];
+  if (report.plan?.length) effects.push(tr('会替换当前 ' + report.plan.length + ' 步试改。', 'Replaces the current ' + report.plan.length + ' rename step(s).'));
+  if (report.comparison) effects.push(tr('会退出版本对比。', 'Ends comparison.'));
+  dialog(tr('确认恢复方案', 'Review saved plan'), state,
+    el('code', displayPath(activeSource.name), 'originalZip'), info, settings,
+    ...stepRows(message.plan), el('p', effects.join(tr('', ' ')), 'note'),
+    ...(message.legacy ? [ack] : []), accept, button(label('cancel'), closeModal));
+  focusNote(state);
 }
 function saveBlob(blob, name) {
   const link = el('a');
@@ -225,18 +284,31 @@ function previewCopy(copy) {
 }
 
 function exportChoices() {
+  const zip = canPlan();
   function save(format) {
     const md = format === 'md';
     const bytes = md ? markdown(report, lang) : JSON.stringify(report, null, 2) + '\n';
     const blob = new Blob([bytes], { type: md ? 'text/markdown;charset=utf-8' : 'application/json' });
-    saveBlob(blob, 'treeferry-' + (report.plan?.length ? 'plan' : 'report') + '.' + format);
+    saveBlob(blob, 'treeferry-' + (report.plan?.length && !zip ? 'plan' : 'report') + '.' + format);
     closeModal();
   }
-  dialog(label('download'),
+  const choices = [];
+  if (zip) {
+    choices.push(el('p', tr('用同一份 ZIP 接着试改。保存或恢复方案会在本机核对整个原包，支持 128 MiB 以内的 ZIP。方案含改名前后的路径和原包校验值，请妥善保管。',
+      'Resume with the same ZIP. Saving or opening a plan checks the complete archive locally, up to 128 MiB. Plans include the changed paths and a ZIP checksum. Keep them private.')));
+    if (report.plan?.length) choices.push(button(label('savePlan'), () => {
+      closeModal();
+      send({ type: 'savePlan' });
+    }, 'primary'));
+    choices.push(button(label('openPlan'), () => $('planPicker').click(), report.plan?.length ? 'outline' : 'primary'),
+      el('h3', tr('检查报告', 'Scan reports')),
+      el('p', tr('下面的报告供阅读和分析，不能恢复试改。', 'These reports are for review and cannot be restored.'), 'note'));
+  }
+  dialog(label(zip ? 'reportsPlans' : 'download'), ...choices,
     ...(report.comparison ? [el('p', tr('当前只导出新增问题。需要列出全部问题时，请先退出版本对比。', 'This export lists new findings only. End comparison to include existing findings.'))] : []),
     el('p', tr('导出包含试改记录，不受搜索和分类筛选影响。报告包含路径名称，分享前请留意隐私。', 'Exports include proposed renames and ignore search and category filters. Review path names before sharing.')),
-    button(tr('下载 Markdown 报告', 'Download Markdown'), () => save('md'), 'primary'),
-    button(tr('下载 JSON 数据', 'Download JSON'), () => save('json')));
+    button(tr('下载 Markdown 报告', 'Download Markdown'), () => save('md'), zip ? 'outline' : 'primary'),
+    button(zip ? tr('下载 JSON 报告', 'Download JSON report') : tr('下载 JSON 数据', 'Download JSON'), () => save('json')));
 }
 
 function setBusy(value) {
@@ -245,10 +317,14 @@ function setBusy(value) {
   document.querySelector('main').inert = value;
   $('help').disabled = value;
   $('language').disabled = value;
-  if (value) busyTimer = setTimeout(() => { $('busy').hidden = false; }, 240);
+  if (value) {
+    $('toast').hidden = true;
+    busyTimer = setTimeout(() => { $('busy').hidden = false; }, 240);
+  }
 }
 function home() {
   worker?.terminate();
+  previewToken = operation = undefined;
   if (activeSource?.previousOptions) options = activeSource.previousOptions;
   worker = pendingSource = activeSource = report = earlierName = roots = undefined;
   paths = []; filtered = [];
@@ -276,8 +352,20 @@ function send(data) {
       errorBox(tr('检查中断。请使用新版浏览器或缩小输入。', 'The checker stopped. Try a current browser or a smaller input.'));
     };
     worker.onmessage = ({ data: message }) => {
+      if (message.request !== requestId) return;
+      operation = undefined;
       setBusy(false);
+      // Making main inert clears focus. Give native dialogs an opener to
+      // return to on Escape, Cancel and acknowledgement of an error.
+      const action = message.action ?? message.type;
+      if (action === 'copy') $('copyZip').focus({ preventScroll: true });
+      if (action === 'savePlan' || action === 'previewPlan') $('download').focus({ preventScroll: true });
       if (message.type === 'copy') return previewCopy(message);
+      if (message.type === 'savePlan') {
+        saveBlob(new Blob([message.json], { type: 'application/json' }), 'treeferry-plan.json');
+        return toast(tr('请保留原 ZIP。下次打开它，从「报告与方案」恢复。', 'Keep the original ZIP. Reopen it and use Reports & plans to resume.'));
+      }
+      if (message.type === 'previewPlan') return previewRestore(message);
       if (message.type === 'error') {
         if (message.action === 'load') pendingSource = undefined;
         return errorBox(message[lang]);
@@ -304,6 +392,7 @@ function send(data) {
         const row = $('rows').querySelector('[aria-current=true]');
         if (row) $('rows').scrollTop = row.getBoundingClientRect().top - $('rows').getBoundingClientRect().top;
       }
+      if (message.type === 'restorePlan') toast(tr('试改已恢复，可继续修改或撤销。原 ZIP 未变。', 'Plan restored. Continue or undo. Original ZIP unchanged.'));
       if (message.type === 'rename') {
         const delta = old - report.findings.length;
         toast(tr('已试改，' + (delta >= 0 ? '减少 ' + delta : '新增 ' + (-delta)) + ' 项问题。原文件未变。',
@@ -313,8 +402,11 @@ function send(data) {
       if (mobile() || message.type === 'load') window.scrollTo(0, 0);
     };
   }
+  operation = data.type;
+  $('busy').querySelector('[data-i="busy"]').textContent = ['savePlan', 'previewPlan'].includes(operation)
+    ? tr('正在本机核对 ZIP…', 'Checking ZIP locally…') : label('busy');
   setBusy(true);
-  worker.postMessage(data);
+  worker.postMessage({ ...data, request: ++requestId });
 }
 function load(source, name, earlier) {
   const { pending, message } = prepareLoad(source, name, earlier, options);
@@ -375,7 +467,8 @@ function render() {
   const name = source.name || (source.kind === 'sample' ? tr('示例清单', 'Example list') : tr('粘贴的路径', 'Pasted paths'));
   $('fileTitle').textContent = displayPath(name);
   $('fileTitle').title = displayPath(name);
-  const canCopy = source.kind === 'zip' && /\.zip$/iu.test(name);
+  const canCopy = canPlan();
+  $('download').querySelector('span').textContent = label(canCopy ? 'reportsPlans' : 'download');
   $('copyZip').hidden = !canCopy;
   $('copyZip').parentElement.classList.toggle('zipActions', canCopy);
   $('download').classList.toggle('primary', !canCopy);
@@ -618,6 +711,7 @@ function detail() {
 $('help').onclick = help;
 $('language').onclick = () => { lang = tr('en', 'zh'); translate(); };
 $('close').onclick = closeModal;
+$('modal').oncancel = abandonPreview;
 $('initialSettings').onclick = $('resultSettings').onclick = chooseSettings;
 $('browse').onclick = () => $('filePicker').click();
 $('folder').onclick = () => $('folderPicker').click();
@@ -656,8 +750,26 @@ $('undo').onclick = () => send({ type: 'undo' });
 $('reset').onclick = () => confirmPlan(() => send({ type: 'reset' }));
 $('viewPlan').onclick = showPlan;
 $('download').onclick = exportChoices;
+$('planPicker').onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  closeModal();
+  send({ type: 'previewPlan', file });
+};
 $('copyZip').onclick = () => send({ type: 'copy' });
-$('cancel').onclick = home;
+$('cancel').onclick = () => {
+  if (!['previewPlan','savePlan','copy'].includes(operation)) return home();
+  // Ignore the result of the outstanding, read-only operation. Keep edits,
+  // selection and comparison while the worker finishes the current read.
+  const opener = operation === 'copy' ? 'copyZip' : 'download';
+  requestId++;
+  operation = undefined;
+  worker.postMessage({ type: 'discardPlan' });
+  setBusy(false);
+  $(opener).focus({ preventScroll: true });
+  toast(tr('已取消，保留当前检查和试改。', 'Cancelled. Your scan and edits are unchanged.'));
+};
 $('search').oninput = () => { selected = page = 0; filterRows(); };
 for (const event of ['dragover', 'drop']) {
   window.addEventListener(event, e => {

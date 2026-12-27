@@ -4,42 +4,25 @@ import { parseArgs } from 'node:util';
 import { openAsBlob } from 'node:fs';
 import { writeFile, stat } from 'node:fs/promises';
 import { copyZip } from '../src/copy.mjs';
+import { readProposal } from '../src/proposal.mjs';
 import { displayPath, problem } from '../src/rules.mjs';
 
 const usage = [
   'node bin/copy.mjs --zip INPUT.zip --out NEW.zip [--encoding auto|utf8|cp437|gb18030]',
   'node bin/copy.mjs --zip INPUT.zip --plan treeferry-plan.json --out NEW.zip',
   '',
-  'Use only with the original ZIP and its own exported TreeFerry JSON proposal.',
+  'Use a JSON file from Reports & plans > Save rename plan with the original ZIP.',
+  'Checks the complete ZIP against the saved SHA-256. Review the plan before use.',
   'Copies stored or Deflate data without extraction. Omits comments and extra fields.',
   'Existing files are never replaced. Rebuild signed packages from source.',
-  '仅配合同一份普通 ZIP 与它导出的 JSON 试改方案使用。保留压缩数据，去除注释和扩展字段。',
+  '请使用「报告与方案」中的「保存试改方案」，核对步骤后配合原 ZIP 使用。',
+  '程序核对整包 SHA-256。副本保留压缩数据，去除注释和扩展字段。',
   '输出必须是新文件。签名包请从源文件重建。'
 ].join('\n');
 
 async function ordinaryFile(path) {
   if (!(await stat(path)).isFile()) throw problem('Expected a regular file.', '请选择普通文件。');
   return openAsBlob(path);
-}
-
-async function proposal(file) {
-  const invalid = () => problem('Choose the JSON rename proposal exported for this ZIP.',
-    '请选择当前 ZIP 导出的 JSON 试改方案。');
-  const input = await ordinaryFile(file);
-  if (input.size > 8 * 1024 * 1024) throw problem('Proposal exceeds 8 MiB.', '试改方案超过 8 MiB。');
-  let value;
-  try { value = JSON.parse(new TextDecoder('utf8', { fatal: true }).decode(await input.arrayBuffer())); }
-  catch { throw invalid(); }
-  const used = value?.zip?.legacyEncodings;
-  if (value?.tool !== 'TreeFerry' || value.schema !== 1 || !Number.isInteger(value.prefix) ||
-      !Array.isArray(used) || !used.every(x => ['cp437','utf8','gb18030'].includes(x)) ||
-      !Number.isSafeInteger(value.summary?.entries) || !Array.isArray(value.plan) || !value.plan.length) {
-    throw invalid();
-  }
-  return {
-    expectedCount: value.summary.entries, expectedEncodings: used,
-    encoding: used.length === 1 ? used[0] : 'auto', prefix: value.prefix, plan: value.plan
-  };
 }
 
 let lang = 'en';
@@ -54,8 +37,10 @@ async function main() {
       !/\.zip$/iu.test(values.out) || values.plan === '' || (values.plan && values.encoding !== undefined)) {
     throw problem(usage, usage);
   }
-  const options = values.plan ? await proposal(values.plan) : { encoding: values.encoding };
   const input = await ordinaryFile(values.zip);
+  const options = values.plan
+    ? await readProposal(await ordinaryFile(values.plan), input)
+    : { encoding: values.encoding };
   const { blob, renamed, entries } = await copyZip(input, options);
   // Finish reading first. An unavailable or changed input cannot leave a
   // partially read archive at the destination.

@@ -7,6 +7,20 @@ const action = byId('preview'), share = byId('share'), message = byId('shareStat
 const tabs = document.querySelectorAll('[data-case]');
 let active = 'case', done = false, tip;
 
+// Some in-app browsers preview a static JSON response instead of saving it.
+// The normal href still works without JS and remains available for sharing.
+byId('planDownload').onclick = event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = document.createElement('a');
+  link.download = 'treeferry-notes-plan.json';
+  link.href = URL.createObjectURL(new Blob([examplePlan], { type: 'application/json' }));
+  event.preventDefault();
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+};
+
 function demoPath(path, part, points) {
   const line = document.createElement('code');
   const offset = path.indexOf(part, path.indexOf('/') + 1);

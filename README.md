@@ -18,7 +18,15 @@ Open [two notes with colliding names](https://cjy-cwj.github.io/treeferry/TreeFe
 
 The original stays untouched. The copy preserves compressed file data and omits comments and extra fields. Update links and imports yourself. A clean name check cannot establish whether extraction is safe. Use ordinary stored or Deflate ZIP32 files up to 128 MiB, 5,000 entries and 512 MiB of declared contents. Links, encrypted entries and ZIP64 are scan-only. Rebuild signed packages at source. See [copy limits](docs/rules.md#saving-a-zip-copy).
 
-With a checkout and Node.js 22+, the separate writer can convert a legacy ZIP or apply its own JSON proposal from **Export report → Download JSON**. Always use the original input. Both examples require a new destination.
+## Save and resume a rename plan
+
+1. On [the example page](https://cjy-cwj.github.io/treeferry/#plan), choose **Download plan (JSON)** and then [open the matching two notes](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-case). For offline use, open the [original example ZIP](https://cjy-cwj.github.io/treeferry/treeferry-notes.zip) in TreeFerry.
+2. Choose **Reports & plans → Open saved plan**. Select the JSON, review `docs/Guide.md` → `docs/Guide-2.md` and restore it. Undo one step to see the collision again.
+3. With your own ZIP, preview at least one rename and choose **Reports & plans → Save rename plan**. Keep the JSON and the original ZIP. Open that ZIP again to resume. Restoring replaces the current edits and ends comparison. Cancel to keep your work.
+
+TreeFerry checks the complete ZIP locally using its byte length and SHA-256. Changing the ZIP's file name is fine. Repacking it or changing the contents requires a new plan. The check does not authenticate the author. Review every step and keep paths private. Plans support ZIPs up to 128 MiB, 60 steps and 8 MiB of JSON. A regular report is for review only. [Format and migration](docs/rules.md#restorable-plans).
+
+With a checkout and Node.js 22+, the separate writer can convert an old ZIP or apply a reviewed plan. Both examples require a new destination. For a 0.4.x plan, check the original ZIP yourself in the browser, confirm the preview and save a new plan first.
 
 ```sh
 node bin/copy.mjs --zip old.zip --encoding gb18030 --out utf8.zip

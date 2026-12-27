@@ -208,6 +208,35 @@ test('a readable directory is insufficient if the local records or descriptors d
   }
 });
 
+test('a ZIP at the byte limit fits an equal-length rename but reports a growing output separately', async () => {
+  // Reuse the same small Blob for each block instead of allocating 128 MiB.
+  const name = 'data.txt';
+  const raw = sample([{ name, method: 0, text: '' }]);
+  const start = raw.readUInt32LE(raw.length - 6);
+  const size = COPY_LIMITS.archive - raw.length;
+  const zeros = new Uint8Array(1024 * 1024), block = new Blob([zeros]);
+  const parts = [];
+  let crc = 0;
+  for (let left = size; left > 0; left -= block.size) {
+    const n = Math.min(left, block.size);
+    crc = crc32(zeros.subarray(0, n), crc);
+    parts.push(n === block.size ? block : block.slice(0, n));
+  }
+  for (const at of [14, start + 16]) {
+    raw.writeUInt32LE(crc, at);
+    raw.writeUInt32LE(size, at + 4);
+    raw.writeUInt32LE(size, at + 8);
+  }
+  raw.writeUInt32LE(start + size, raw.length - 6);
+  const original = new Blob([raw.subarray(0, start), ...parts, raw.subarray(start)]);
+  assert.equal(original.size, COPY_LIMITS.archive);
+  const rename = to => copyZip(original, { plan: [rehearse([name], name, to).step] });
+  const { blob } = await rename('note.txt');
+  assert.equal(blob.size, original.size);
+  assert.deepEqual((await readZip(blob)).paths, ['note.txt']);
+  await assert.rejects(rename('notes.txt'), /copy would exceed 128 MiB/u);
+});
+
 test('limits on copying leave the larger read-only scanning budget intact', async () => {
   await assert.rejects(copyZip({ size: COPY_LIMITS.archive + 1 }), /128 MiB/u);
   const tooMany = input(Array.from({ length: COPY_LIMITS.entries + 1 }, (_, i) =>

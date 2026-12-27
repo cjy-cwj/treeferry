@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- Save a ZIP rename plan, reopen the same archive, review the steps and pick up where you left off. Restore supports undo and requires confirmation. [Try the example](https://cjy-cwj.github.io/treeferry/#plan).
+- Fixed a mix-up where a different ZIP with the same number of entries and matching paths could accept an unrelated plan. Saved plans now include the byte length and SHA-256 of the entire archive. Scanning remains directory-only.
+- **CLI change** · `bin/copy.mjs --plan` requires a schema 2 plan. Review older plans on the original ZIP in the browser and save them again. Regular reports stay at schema 1. The scanner, Skill and GitHub Action remain read-only.
+
+### 中文
+
+试改可以保存为方案，下次打开原 ZIP 时逐步预览，确认后接着改。解决了路径相似的另一份 ZIP 可能误用旧方案的问题。新方案会在本机核对原包大小和 SHA-256。命令行只接收新版方案。旧方案请先在浏览器中人工核对，再保存为新方案。普通检查报告格式不变。[试用两份文档的示例](https://cjy-cwj.github.io/treeferry/zh/#plan)。
+
 ## 0.4.0
 
 - Save a separate UTF-8 copy of an ordinary ZIP after choosing the encoding and previewing renames. The preview shows up to three names before download. The source stays untouched.

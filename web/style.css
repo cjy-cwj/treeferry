@@ -154,6 +154,12 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 #modalBody h3 {margin-top:15px; color:var(--green)}
 #modalBody label {display:block; margin-bottom:5px; color:var(--ink); font-weight:600}
 #modalBody .note {font-size:13px}
+#modalBody .planWarning,#modalBody .planMatch {padding:11px 13px; border-radius:10px; font-weight:600}
+#modalBody .planWarning {background:#fff3df; color:#794404}
+#modalBody .planMatch {background:var(--mist); color:var(--green)}
+#modalBody .originalZip {display:block; overflow-wrap:anywhere; white-space:pre-wrap; unicode-bidi:isolate}
+#modalBody .confirmLegacy {cursor:pointer; padding:8px 0}
+.confirmLegacy input {width:17px; height:17px; vertical-align:middle; accent-color:var(--green)}
 #modalBody textarea {resize:vertical; display:block; min-height:190px; white-space:pre; overflow:auto}
 #modalBody .primary {margin-top:16px; width:100%}
 #modalBody .outline {width:100%; margin-top:10px}

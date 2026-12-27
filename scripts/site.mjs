@@ -45,6 +45,7 @@ export async function siteFiles() {
     const page = zh ? 'zh/' : '';
     const values = {
       ...translations[lang], repo, base, lang, version: VERSION,
+      release: repo + '/releases/download/v' + VERSION + '/',
       locale: zh ? 'zh-CN' : 'en', dir: zh ? '../' : './', canonical: base + page,
       otherLang: zh ? 'en' : 'zh-CN', otherUrl: zh ? '../' : './zh/', otherLabel: zh ? 'English' : '简体中文',
       feedback: repo + '/issues/new?template=path-report.md',

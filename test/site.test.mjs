@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { Script } from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { siteFiles } from '../scripts/site.mjs';
+import { VERSION } from '../src/rules.mjs';
 import { runDemo, demos } from '../site/demos.mjs';
 import { suggestName } from '../src/audit.mjs';
 import { readZip } from '../src/zip.mjs';
@@ -48,6 +49,21 @@ test('the public one-step plan fits the embedded ZIP and keeps both notes in a c
   assert.equal(copy.renamed, 1);
   assert.deepEqual((await readZip(copy.blob)).paths, ['docs/guide.md','docs/Guide-2.md']);
   await assert.rejects(readProposal(json, new Blob([encodingExample()])), /different ZIP/u);
+});
+
+test('download links pin the matching release and keep both same-origin mirrors', async () => {
+  const files = await siteFiles();
+  for (const [page, prefix] of [['index.html', './'], ['zh/index.html', '../']]) {
+    const html = files.get(page);
+    const base = 'https://github.com/cjy-cwj/treeferry/releases/download/v' + VERSION + '/';
+    for (const name of ['TreeFerry.html', 'treeferry-skill.zip']) {
+      assert.equal(html.split('href="' + base + name + '"').length, 2);
+      assert.ok(html.includes('href="' + prefix + name + '" download'));
+      assert.ok(files.has(name));
+    }
+    assert.equal(html.split('/releases/download/').length, 3);
+    assert.doesNotMatch(html, /(?:src|action)="[^"]*\/releases\/|<link [^>]*\/releases\//u);
+  }
 });
 
 test('the two public pages link to one self-contained artifact with no third-party resources', async () => {

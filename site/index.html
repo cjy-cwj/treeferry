@@ -42,7 +42,7 @@
         <p>{{lead}}</p>
         <div class="ctas">
           <a class="action" href="{{dir}}TreeFerry.html#{{lang}}">{{open}} <span aria-hidden="true">→</span></a>
-          <a class="download" href="{{dir}}TreeFerry.html" download="TreeFerry.html">{{download}} <span aria-hidden="true">↓</span></a>
+          <a class="download" href="{{release}}TreeFerry.html" rel="noreferrer">{{download}} <span aria-hidden="true">↓</span></a>
         </div>
         <div class="local">
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
@@ -114,7 +114,7 @@
         <div class="terminal"><code id="command">node bin/treeferry.mjs --list examples/after.txt --base-list examples/before.txt --align-roots --fail-on never{{languageFlag}}</code><button id="copy" type="button">{{copy}}</button></div>
         <a href="{{workflow}}" class="inlineLink">{{workflowText}} ↗</a>
         <div class="skillDownload">
-          <a href="{{dir}}treeferry-skill.zip" class="inlineLink" download>{{skillLink}} ↓</a>
+          <a href="{{release}}treeferry-skill.zip" class="inlineLink" rel="noreferrer">{{skillLink}} ↓</a>
           <p>{{skillText}}</p>
         </div>
       </div>
@@ -132,6 +132,10 @@
   </main>
   <footer><div class="wrap foot">
     <div>TreeFerry v{{version}} · MIT</div><a href="{{feedback}}">{{feedbackText}} ↗</a>
+    <div class="mirrors"><span>{{mirrors}}</span>
+      <a href="{{dir}}TreeFerry.html" download="TreeFerry.html">{{offlineMirror}} ↓</a>
+      <a href="{{dir}}treeferry-skill.zip" download>Skill ZIP ↓</a>
+    </div>
     <p>{{limits}}</p>
   </div></footer>
 </body>

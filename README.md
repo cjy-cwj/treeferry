@@ -8,6 +8,8 @@ Find file names that can break a Windows checkout, merge on macOS or exceed a co
 
 [Release notes](CHANGELOG.md) · [Rules and limits](docs/rules.md) · [Two historical fixes](docs/cases.md) · [Report a mismatch](https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md)
 
+[Try four ZIP puzzles](https://cjy-cwj.github.io/treeferry/practice/) without an archive. Rename a folder, count filename bytes, keep duplicate entries apart and see how adding a file can introduce zero new findings. Download each path list to reproduce the result in the checker.
+
 ## Save a renamed ZIP
 
 Open [two notes with colliding names](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-case). Choose **Preview** and then **Save ZIP copy**. The new `docs/guide.md` and `docs/Guide-2.md` contain two different messages.

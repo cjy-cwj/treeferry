@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="{{locale}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>{{practiceTitle}} · TreeFerry</title>
+  <meta name="description" content="{{practiceText}}">
+  <meta name="theme-color" content="#f8f9f2">
+  <link rel="canonical" href="{{canonical}}practice/">
+  <link rel="alternate" hreflang="zh-Hans" href="{{base}}zh/practice/">
+  <link rel="alternate" hreflang="en" href="{{base}}practice/">
+  <link rel="alternate" hreflang="x-default" href="{{base}}practice/">
+  <link rel="icon" href="../{{dir}}mark.svg">
+  <link rel="stylesheet" href="../{{dir}}landing.css">
+  <link rel="stylesheet" href="../{{dir}}practice.css">
+  <script defer src="../{{dir}}practice.js"></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <a class="brand" href="../"><img src="../{{dir}}mark.svg" width="39" height="39" alt="">TreeFerry</a>
+    <nav>
+      <a id="language" href="../{{otherUrl}}practice/" lang="{{otherLang}}">{{otherLabel}}</a>
+      <a class="source" href="../{{dir}}TreeFerry.html#{{lang}}">{{practiceOpen}} <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div></header>
+  <main class="wrap workshop">
+    <div class="intro">
+      <h1>{{practiceTitle}}</h1>
+      <span id="progress" role="status"></span>
+    </div>
+    <noscript>{{noScript}}</noscript>
+    <div id="switcher" role="group" aria-label="{{practiceTitle}}"></div>
+    <section id="exercise" hidden aria-labelledby="question">
+      <div class="challenge">
+        <div class="eyebrow"><i></i><span id="position"></span></div>
+        <h2 id="question" tabindex="-1"></h2>
+        <p id="prompt"></p>
+        <div id="choices" role="group" aria-labelledby="question"></div>
+      </div>
+      <div class="stage">
+        <div class="folderTab" aria-hidden="true"><span class="ear"></span><span></span></div>
+        <div class="panel">
+          <div class="listHead">
+            <strong id="listTitle"></strong>
+            <button type="button" id="reset">{{practiceReset}}</button>
+          </div>
+          <div id="list"></div>
+          <div id="resultArea" role="status" aria-atomic="true">
+            <div class="meter"><strong id="status"></strong><code id="rule"></code></div>
+            <p id="why"></p>
+          </div>
+          <div class="utilities">
+            <button type="button" id="copyList">{{practiceCopy}}</button>
+            <button type="button" id="saveList"></button>
+            <button type="button" id="saveBase" hidden>{{practiceBase}} ↓</button>
+          </div>
+          <div id="copyInfo" role="status"></div>
+          <textarea id="fallback" readonly hidden aria-label="{{practiceCopy}}"></textarea>
+        </div>
+      </div>
+    </section>
+    <div class="step" hidden>
+      <button id="shareLesson" type="button">{{share}} ↗</button>
+      <button id="nextLesson" class="action" type="button"></button>
+    </div>
+    <p class="tip">{{practiceTip}}</p>
+  </main>
+  <footer><div class="wrap foot">
+    <a href="../">← {{practiceBack}}</a>
+    <span>TreeFerry v{{version}} · MIT</span>
+    <a href="{{repo}}">GitHub ↗</a>
+  </div></footer>
+</body>
+</html>

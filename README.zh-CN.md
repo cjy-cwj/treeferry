@@ -8,6 +8,8 @@
 
 [版本说明](CHANGELOG.md) · [规则与限制](docs/rules.md) · [复现真实案例](docs/cases.md) · [反馈误报或漏报](https://github.com/cjy-cwj/treeferry/issues/new?template=path-report.md)
 
+没有压缩包也可以[试做四道文件名题](https://cjy-cwj.github.io/treeferry/zh/practice/)。改一个目录名，算一次文件名的字节数，试着保留两份同名文件，再看为什么新添一个文件也可能显示零项新增问题。每题都能下载路径清单，在检查器里复现。
+
 ## 把乱码或改名结果保存为新 ZIP
 
 打开[两份同名文档](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-case)，点「试改并复查」再点「另存 ZIP」。下载后打开 `docs/guide.md` 和 `docs/Guide-2.md`，可以看到两份不同的内容。

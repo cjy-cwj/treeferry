@@ -19,8 +19,11 @@ export async function siteFiles() {
   for (const [name, data] of await skillSources()) standalone.set('treeferry/' + name, data);
   for (const name of ['SKILL.md', 'agents/openai.yaml']) standalone.set('treeferry/' + name, await read('skills/treeferry/' + name));
   const template = await read('site/index.html');
+  const practice = await read('site/practice.html');
   const translations = JSON.parse(await read('site/content.json'));
-  const js = await pack(['src/rules.mjs', 'src/audit.mjs', 'site/demos.mjs', 'site/landing.mjs']);
+  const core = ['src/rules.mjs', 'src/audit.mjs'];
+  const js = await pack([...core, 'site/demos.mjs', 'site/landing.mjs']);
+  const workshop = await pack([...core, 'site/lessons.mjs', 'site/practice.mjs']);
   const notes = renameExample();
   const original = new Blob([notes]);
   const { paths, info } = await readZip(original);
@@ -36,9 +39,11 @@ export async function siteFiles() {
     ['LICENSE', await read('LICENSE')],
     ['landing.css', await read('site/landing.css')],
     ['landing.js', "(() => {\n'use strict';\nconst examplePlan = " + JSON.stringify(plan) + ';\n' + js + '})();\n'],
+    ['practice.css', await read('site/practice.css')],
+    ['practice.js', "(() => {\n'use strict';\n" + workshop + '})();\n'],
     ['mark.svg', await read('site/mark.svg')],
     ['sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-      '<url><loc>' + base + '</loc></url><url><loc>' + base + 'zh/</loc></url></urlset>\n']
+      ['', 'zh/', 'practice/', 'zh/practice/'].map(path => '<url><loc>' + base + path + '</loc></url>').join('') + '</urlset>\n']
   ]);
   for (const lang of ['en', 'zh']) {
     const zh = lang === 'zh';
@@ -52,11 +57,12 @@ export async function siteFiles() {
       cases: repo + '/blob/main/docs/cases.md', workflow: repo + '/blob/main/examples/pull-request.yml',
       readme: repo + (zh ? '/blob/main/README.zh-CN.md' : '#readme')
     };
-    const html = template.replace(/\{\{(\w+)\}\}/gu, (_, key) => {
+    const render = source => source.replace(/\{\{(\w+)\}\}/gu, (_, key) => {
       if (!Object.hasOwn(values, key)) throw new Error('Missing site string ' + lang + ' / ' + key);
       return escape(values[key]);
     });
-    files.set(page + 'index.html', html);
+    files.set(page + 'index.html', render(template));
+    files.set(page + 'practice/index.html', render(practice));
     const image = 'preview-' + lang + '.png';
     files.set(image, await readFile(new URL('site/' + image, root)));
   }
@@ -66,7 +72,7 @@ export async function siteFiles() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const files = await siteFiles();
   const out = new URL('dist/', root);
-  await mkdir(new URL('zh/', out), { recursive: true });
+  for (const sub of ['practice/', 'zh/practice/']) await mkdir(new URL(sub, out), { recursive: true });
   for (const [name, content] of files) await writeFile(new URL(name, out), content);
   console.log('Wrote ' + files.size + ' public files to dist/.');
 }

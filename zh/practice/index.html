@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>ZIP 文件名小练习 · TreeFerry</title>
+  <meta name="description" content="用四份现成的路径清单练习目录改名、计算文件名字节数、整理重复条目和对比新旧版本。">
+  <meta name="theme-color" content="#f8f9f2">
+  <link rel="canonical" href="https://cjy-cwj.github.io/treeferry/zh/practice/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://cjy-cwj.github.io/treeferry/zh/practice/">
+  <link rel="alternate" hreflang="en" href="https://cjy-cwj.github.io/treeferry/practice/">
+  <link rel="alternate" hreflang="x-default" href="https://cjy-cwj.github.io/treeferry/practice/">
+  <link rel="icon" href="../../mark.svg">
+  <link rel="stylesheet" href="../../landing.css">
+  <link rel="stylesheet" href="../../practice.css">
+  <script defer src="../../practice.js"></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <a class="brand" href="../"><img src="../../mark.svg" width="39" height="39" alt="">TreeFerry</a>
+    <nav>
+      <a id="language" href="../../practice/" lang="en">English</a>
+      <a class="source" href="../../TreeFerry.html#zh">检查器 <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div></header>
+  <main class="wrap workshop">
+    <div class="intro">
+      <h1>ZIP 文件名小练习</h1>
+      <span id="progress" role="status"></span>
+    </div>
+    <noscript>互动示例与检查工具需要浏览器启用 JavaScript。</noscript>
+    <div id="switcher" role="group" aria-label="ZIP 文件名小练习"></div>
+    <section id="exercise" hidden aria-labelledby="question">
+      <div class="challenge">
+        <div class="eyebrow"><i></i><span id="position"></span></div>
+        <h2 id="question" tabindex="-1"></h2>
+        <p id="prompt"></p>
+        <div id="choices" role="group" aria-labelledby="question"></div>
+      </div>
+      <div class="stage">
+        <div class="folderTab" aria-hidden="true"><span class="ear"></span><span></span></div>
+        <div class="panel">
+          <div class="listHead">
+            <strong id="listTitle"></strong>
+            <button type="button" id="reset">还原</button>
+          </div>
+          <div id="list"></div>
+          <div id="resultArea" role="status" aria-atomic="true">
+            <div class="meter"><strong id="status"></strong><code id="rule"></code></div>
+            <p id="why"></p>
+          </div>
+          <div class="utilities">
+            <button type="button" id="copyList">复制路径</button>
+            <button type="button" id="saveList"></button>
+            <button type="button" id="saveBase" hidden>旧版清单 ↓</button>
+          </div>
+          <div id="copyInfo" role="status"></div>
+          <textarea id="fallback" readonly hidden aria-label="复制路径"></textarea>
+        </div>
+      </div>
+    </section>
+    <div class="step" hidden>
+      <button id="shareLesson" type="button">复制示例链接 ↗</button>
+      <button id="nextLesson" class="action" type="button"></button>
+    </div>
+    <p class="tip">每次选择都从原始示例开始。想在检查器里复现，可以下载 TXT 清单后打开。对比时先打开新版清单，再点「对比旧版」选择旧版清单。</p>
+  </main>
+  <footer><div class="wrap foot">
+    <a href="../">← 返回首页</a>
+    <span>TreeFerry v0.5.0 · MIT</span>
+    <a href="https://github.com/cjy-cwj/treeferry">GitHub ↗</a>
+  </div></footer>
+</body>
+</html>

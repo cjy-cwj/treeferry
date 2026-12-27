@@ -40,6 +40,8 @@ h1 em::after{position:absolute;content:"";height:.115em;width:82%;left:.06em;bot
 .download{color:var(--green);padding-block:9px;gap:8px}
 .local{color:#49665b;gap:7px;font-size:13px}
 .local svg{flex:none;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round}
+.practiceLink{display:inline-block;margin-top:10px;color:var(--green);font-size:14px}
+.practiceLink:hover{text-decoration:underline;text-underline-offset:4px}
 .stage{position:relative;isolation:isolate;margin-top:26px}
 .stage:before{content:"";position:absolute;inset:-12% -6% -7% 25%;background:radial-gradient(#bfd2c4 1px,transparent 1.25px);background-size:15px 15px;z-index:-2}
 .folderTab{position:absolute;inset:-9px 3% 3% -1%;z-index:-1;transform:rotate(-2.8deg)}

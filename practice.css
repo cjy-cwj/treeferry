@@ -1,0 +1,93 @@
+[hidden]{display:none!important}
+.workshop{padding:44px 0 55px}
+.workshop button{min-height:44px;font-weight:600}
+.intro,.listHead,.meter,.step,.utilities,#list>div,#switcher button,#choices button{display:flex;align-items:center;gap:12px}
+.intro,.listHead,.meter,.step{justify-content:space-between}
+.workshop h1{margin:0;font-size:clamp(32px,4.3vw,54px);line-height:1.16;letter-spacing:-.05em}
+#progress{color:var(--green);font-size:14px;font-weight:600;flex:none}
+#switcher{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:26px;border-bottom:1px solid #bdcec1}
+#switcher button{padding:11px 4px;justify-content:center;color:var(--muted);line-height:1.25;border-bottom:3px solid transparent;margin-bottom:-1px}
+#switcher button:hover{background:#edf2e9}
+#switcher button[aria-pressed=true]{color:var(--green);border-color:currentColor;background:#e7f0e7;border-radius:9px 9px 0 0}
+#switcher span,#choices span{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;font:600 13px var(--mono);background:#e5ebe2}
+#switcher [aria-pressed=true] span,#switcher .done span,#choices [aria-pressed=true] span{color:white;background:var(--green)}
+#exercise{display:grid;grid-template-columns:.93fr 1.07fr;align-items:center;gap:7%;padding:47px 0 37px}
+#exercise>*{min-width:0}
+#question{margin:14px 0;line-height:1.25;text-wrap:balance;outline-offset:6px}
+#prompt,.tip,#why{color:var(--muted)}
+#prompt{line-height:1.7}
+#choices{display:grid;gap:11px;margin-top:24px}
+#choices button{background:white;color:var(--ink);box-shadow:inset 0 0 0 1px #becfc2;border-radius:12px;padding:13px 16px;text-align:left;line-height:1.4;font-size:16px}
+#choices button:hover{box-shadow:inset 0 0 0 1px var(--green)}
+#choices button[aria-pressed=true]{background:#e2f1e8;box-shadow:inset 0 0 0 2px var(--green)}
+.workshop .panel{padding-block:16px 13px}
+.listHead{font-size:16px}
+#reset,.utilities button,#shareLesson{font-size:14px;color:var(--green);text-decoration:underline;text-underline-offset:4px}
+#reset:disabled{color:#67766f;cursor:default;text-decoration:none}
+#list{margin:9px 0 17px;border:1px solid #dce5dc;background:#f7f9f6;border-radius:12px;overflow:hidden}
+#list>div{padding:13px 14px;gap:14px;align-items:baseline;font-size:16px;line-height:1.5}
+#list>div+div{border-top:1px solid #dce5dc}
+#list span{font:13px var(--mono);color:#5b726b;flex:none}
+#list code{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+#list mark{padding:1px 0;border-radius:3px;background:#ffe4af;color:#62400e}
+#list .changed{background:#eaf6ee;color:var(--green)}
+#list .changed mark{background:#c5e9d3;color:var(--green)}
+#list small{margin-left:auto;flex:none}
+#resultArea{border-radius:12px;background:#fff6e5;padding:15px 17px;scroll-margin-block:18px}
+.meter{gap:6px 12px;color:#805013;line-height:1.4;flex-wrap:wrap}
+.meter code{font:600 13px var(--mono);letter-spacing:.03em}
+#why{margin-top:6px;line-height:1.55;font-size:15px;color:#544b37}
+#resultArea.solved{background:#e8f6ed}
+#resultArea.solved .meter,#resultArea.solved #why{color:var(--green)}
+.utilities{flex-wrap:wrap;gap:0 22px;margin-top:6px}
+#copyInfo{color:var(--green);font-size:14px}
+#fallback{border:1px solid var(--green);border-radius:8px;font:14px var(--mono);width:100%;padding:12px}
+.step{border-top:1px solid var(--rule);padding-top:22px}
+#nextLesson{padding:14px 25px}
+.tip{font-size:14px;max-width:800px;margin-top:16px;line-height:1.65}
+@media(max-width:960px){
+  #exercise{gap:5%}
+  #switcher button{gap:7px;font-size:14px}
+  .workshop .panel{padding-inline:17px}
+}
+@media(max-width:800px){
+  .workshop{padding:27px 0 38px}
+  .workshop h1{font-size:clamp(24px,5.5vw,31px)}
+  #progress{font-size:13px}
+  #switcher{margin-top:20px}
+  #switcher button{font-size:13px;gap:5px;flex-direction:column;padding:7px 1px 9px}
+  #exercise{grid-template-columns:100%;gap:32px;padding:24px 0}
+  #question{font-size:25px;margin:0 0 10px}
+  #prompt{font-size:15px;line-height:1.55}
+  #choices{margin-top:16px;gap:8px}
+  #choices button{padding:10px 14px;font-size:15px}
+  .challenge .eyebrow{display:none}
+  .workshop .stage{margin-top:0}
+  .workshop .folderTab{inset:0 2% 4% 0;transform:rotate(-1.7deg)}
+  .workshop .folderTab .ear{top:-14px;height:20px}
+  .workshop .panel{padding:7px 15px}
+  #list{margin:3px 0 12px}
+  #list>div{padding:9px 13px;font-size:15px}
+  #resultArea{padding:13px}
+  #why{font-size:14px}
+  .utilities{gap:0 15px;margin-top:3px}
+  .step{padding-top:15px}
+  .tip{font-size:13px}
+}
+@media(max-width:480px){
+  .intro{align-items:start;gap:8px}
+  #progress{padding-top:4px}
+  .workshop h1{font-size:22px;letter-spacing:-.035em}
+  #switcher{margin-top:14px;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;border:none}
+  #switcher button,#switcher button[aria-pressed=true]{justify-content:start;flex-direction:row;padding:6px 8px;gap:8px;border:0;border-radius:8px}
+  #switcher button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--green)}
+  #question{font-size:22px}
+  #exercise{padding-top:19px}
+  #choices button{font-size:14px;padding:10px 12px;gap:9px}
+  #switcher span,#choices span{height:23px;width:23px;font-size:12px}
+  #list>div{gap:9px;padding:9px 10px}
+  .meter{font-size:15px}
+  .utilities{justify-content:space-between;gap:0 9px}
+  .utilities button{font-size:13px}
+  #nextLesson{padding:14px 18px}
+}

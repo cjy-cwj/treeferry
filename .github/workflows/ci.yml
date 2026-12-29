@@ -3,6 +3,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_tag:
+        description: 'Leave blank for a preview. To publish, enter the new stable tag vX.Y.Z (after v0.6.0).'
+        required: false
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -26,9 +33,52 @@ jobs:
           package-manager-cache: false
       - name: Verify the offline bundle
         run: node scripts/build.mjs --check
+      - name: Verify the standalone Skill
+        run: node scripts/build-skill.mjs --check
       - name: Run the test suite
         run: node --test
       - name: Check the committed tree
         uses: ./
         with:
           threshold: warning
+      - name: Preview release files and validate any requested tag
+        if: github.event_name == 'workflow_dispatch' && matrix.os == 'ubuntu-latest' && matrix.node == 24
+        env:
+          PUBLISH_TAG: ${{ inputs.publish_tag }}
+        run: node scripts/release.mjs
+
+  publish:
+    name: Publish a new stable release
+    needs: check
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'cjy-cwj/treeferry' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.run_attempt == '1' &&
+      inputs.publish_tag != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: treeferry-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Rebuild the offline page from the tested sources
+        run: node scripts/build.mjs
+      - run: git diff --exit-code -- TreeFerry.html
+      - run: node scripts/build-skill.mjs --check
+      - name: Publish verified files from the tested commit
+        env:
+          PUBLISH_TAG: ${{ inputs.publish_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs --publish

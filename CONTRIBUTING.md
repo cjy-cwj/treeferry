@@ -35,6 +35,22 @@ A useful first contribution is a regression test for a confirmed false positive.
 
 For UI changes, try the example, preview a rename, undo it and export a report. Check both languages and narrow screens. Ordinary tests run without network access. The optional case replay uses only fixed public GitHub endpoints.
 
+## Maintainer releases
+
+Run `node scripts/release.mjs` to preview the two download names, byte counts and SHA-256 hashes locally. It takes no file paths. The [TreeFerry checks](https://github.com/cjy-cwj/treeferry/actions/workflows/ci.yml) workflow offers the same preview under **Run workflow** on `main`. Leave `publish_tag` empty for a preview.
+
+For a new stable release after `v0.6.0`, update `package.json`, `src/rules.mjs` and the first `## X.Y.Z` section of `CHANGELOG.md` together. Rebuild both distributions, review the changes and merge them into `main`. The repository owner can then start a fresh run on `main` with the matching `vX.Y.Z` tag. Pushes, pull requests and reruns cannot publish.
+
+Once all six test jobs pass, the release job builds `TreeFerry.html` and `treeferry-skill.zip` from the tested commit. It checks both digests on the draft before publishing. Existing tags and public releases are left alone. If a transfer fails, inspect the draft and start a **new** run on the same commit. Only a matching draft with verified files can resume. Resolve conflicts on GitHub before trying again. The demo site is deployed separately.
+
 ## 中文
 
 欢迎用中文提交问题。请给出最短的脱敏路径清单、系统和文件系统、输入方式、工具版本、规则编号，以及目标系统实际表现。建议用字符串、内存 ZIP 或临时 Git 对象复现，不要在仓库中真的创建会导致检出失败的文件。修改网页后请重新构建 `TreeFerry.html`。新增规则要同时提供命中和不命中的例子，并注明平台规则出处。
+
+### 维护者发布新版本
+
+打开 [TreeFerry checks](https://github.com/cjy-cwj/treeferry/actions/workflows/ci.yml)，点 **Run workflow** 并选择 `main`。留空 `publish_tag` 就能预览两个附件的大小和 SHA-256，也可以在本机运行 `node scripts/release.mjs` 预览。
+
+发布入口仅支持高于 `v0.6.0` 的新正式版。先统一 `package.json`、`src/rules.mjs` 和 `CHANGELOG.md` 首节的版本号，重新构建并合入 `main`。仓库所有者再次点 **Run workflow**，填入对应的 `vX.Y.Z`。六项检查全部通过后，GitHub 会从同一提交构建两个附件，核对草稿中的文件和校验值，再公开发布。推送、PR 和重跑旧任务都不会发布。
+
+若传输中断，先检查草稿，再从同一提交新发起一次运行。只有与本次构建完全对应的草稿才能续传。遇到同名标签、其他文件或校验值不符时，流程会停止。演示站另行部署。

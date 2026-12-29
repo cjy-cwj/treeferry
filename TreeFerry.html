@@ -77,6 +77,7 @@ footer a {color:var(--green); text-underline-offset:3px}
 .compareStart,.compareRow {display:flex; align-items:center; justify-content:space-between; gap:8px 16px; flex-wrap:wrap}
 .compareStart {margin-top:22px; border-top:1px solid var(--line); padding-top:22px}
 .compareStart p {font-size:14px; color:var(--sub); margin-top:4px}
+.copyExamples {display:flex; flex-wrap:wrap; gap:8px}
 #comparison {padding:10px 16px 13px; background:#ecf5f0; color:#204e43; border:1px solid #cee3d9; border-radius:12px; margin-bottom:14px; font-size:14px; overflow-wrap:anywhere}
 .compareRow>div {min-width:0; flex:1 1 240px}
 .compareRow strong {margin-right:14px}
@@ -121,6 +122,7 @@ footer a {color:var(--green); text-underline-offset:3px}
 .row:focus-visible {outline-offset:-3px}
 .row .icon {margin-top:1px; width:18px; height:18px}
 .row div {min-width:0}
+.row .entryNumber {flex:none; margin-left:auto; color:#49675a; font:12px/1.75 var(--mono)}
 .row strong {display:block; font-weight:620; line-height:1.5}
 .row code {display:block; text-overflow:ellipsis; overflow:hidden; font-size:12.5px; line-height:1.6; font-weight:normal; white-space:nowrap; color:#4a675c; margin-top:3px}
 .row.plain code {font-size:13px; color:var(--ink); margin-top:0; direction:rtl; text-align:left}
@@ -146,6 +148,9 @@ mark {color:#913c1c; font-weight:650; background:#ffe1b9; border-radius:2px}
 .try {border-top:1px solid var(--line); margin-top:22px; padding-top:19px}
 .try h3 {margin-bottom:12px}
 .try label {display:block; font-size:13px; color:var(--sub); margin:9px 0 5px}
+.copyChoice {margin-bottom:16px; padding:12px; border-radius:10px; background:#eef6f0}
+.try .copyChoice label {margin-top:0; color:var(--ink); font-weight:600}
+#detail .copyChoice .note {margin:6px 0 0; color:#375848; font-size:13px}
 .field {border-radius:8px; border:1px solid #c6d5cd; background:white; padding:9px 12px; min-width:0; width:100%; font-size:14px}
 select.field {text-overflow:ellipsis}
 .rename {display:flex; gap:9px; align-items:stretch}
@@ -176,7 +181,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 #modalBody .outline {width:100%; margin-top:10px}
 .step {display:grid; padding:11px 0; border-bottom:1px solid var(--line); gap:4px; font-size:13px; overflow-wrap:anywhere}
 .step code:last-child {color:var(--green)}
-.copyPreview {margin:8px 0 13px; background:#eff7f2; padding:0 14px; border-radius:10px; max-height:22vh; overflow:auto}
+.copyPreview {margin:8px 0 13px; background:#eff7f2; padding:0 14px; border-radius:10px; max-height:min(32vh,260px); overflow:auto}
 .copyPreview .step:last-child {border-bottom:0}
 .copyPreview .step code {font-size:14px}
 .source .zipActions #download .icon {display:none}
@@ -294,7 +299,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 </svg>
 <header>
   <div class="wrap topbar">
-    <div class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>TreeFerry <span>v0.5.0</span></div>
+    <div class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>TreeFerry <span>v0.6.0</span></div>
     <div class="tools">
       <span class="private"><svg class="icon"><use href="#i-lock"/></svg><span data-i="offline"></span></span>
       <button class="quiet" id="help"><svg class="icon"><use href="#i-help"/></svg><span data-i="help"></span></button>
@@ -361,7 +366,10 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
     </div>
     <div class="compareStart">
       <div><h3 data-i="copyHead"></h3><p data-i="copyHelp"></p></div>
-      <button class="outline small" id="renameSample"><svg class="icon"><use href="#i-export"/></svg><span data-i="copySample"></span></button>
+      <div class="copyExamples">
+        <button class="outline small" id="renameSample"><span data-i="copySample"></span></button>
+        <button class="outline small" id="duplicateSample"><span data-i="duplicateSample"></span></button>
+      </div>
     </div>
   </section>
   <section id="workspace" hidden>
@@ -418,7 +426,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <script type="text/plain" id="worker-src">// src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -470,8 +478,8 @@ const RULES = {
     ['Long path for legacy Windows tools', 'The estimated full path reaches 260 UTF-16 units. Long-path-aware applications may work.', 'Try a shorter checkout root or shorten a directory along the path.'],
     ['旧版 Windows 工具可能无法打开', '加上预留的根目录后，完整路径达到 260 个 UTF-16 单元。支持长路径的程序仍可能正常运行。', '试用更短的解压位置，或缩短路径中的目录名。']),
   DUPLICATE: rule('error', all,
-    ['Repeated entry', 'The exact same entry appears more than once. Archive tools may select different copies.', 'Review the source entries and keep one copy before repacking.'],
-    ['条目重复', '清单里多次出现完全相同的路径，解压程序可能选用不同的副本。', '检查原始文件，确认保留哪一份，再重新打包。']),
+    ['Repeated entry', 'The exact same entry appears more than once. Archive tools may select different copies.', 'Keep the original. Give repeated files distinct names before extraction. Rebuild repeated directory entries at the source.'],
+    ['条目重复', '清单里多次出现完全相同的路径，解压程序可能选用不同的副本。', '先保留原包。重复文件可以分别改名后再解压。重复目录需要回到源文件重新打包。']),
   RELATIVE: rule('error', all,
     ['Non-canonical relative path', 'A drive prefix, leading slash, empty part, dot segment, parent segment or NUL makes this path ambiguous.', 'Rebuild the list with relative paths separated by forward slashes. Inspect the source before extracting.'],
     ['路径格式异常', '路径中包含盘符、开头的斜杠、空段、点目录、上级目录或空字符。', '回到源文件确认路径，用正斜杠分隔的相对路径重新打包。'])
@@ -763,34 +771,42 @@ function suggestName(path, rule, entries = []) {
   const used = siblingKeys(path, parent, entries);
   let proposal = short + ext;
   let number = 2;
-  if (proposal === input || /CLASH|ALIAS|_DIR/u.test(rule) || used.has(nameKey(proposal))) {
+  if (proposal === input || /CLASH|ALIAS|_DIR|DUPLICATE/u.test(rule) || used.has(nameKey(proposal))) {
     do { proposal = short + '-' + number++ + ext; } while (used.has(nameKey(proposal)));
   }
   return rule === 'WIN_LENGTH' && proposal.length >= input.length ? '' : proposal;
 }
 
-// Only return a hypothetical list. No filesystem operations exist in this module.
-function rehearse(entries, from, newName) {
-  if (!isRelative(bare(from)) || !newName || !newName.isWellFormed() || /[\/\\]/u.test(newName)
+const canRenamePath = path => isRelative(bare(path)) && !path.endsWith('//');
+
+// A path-only step still targets all matching names. An explicit entry is
+// one-based in the original input order, which a rename never changes.
+function rehearse(entries, from, newName, entry) {
+  if (!canRenamePath(from) || !newName || !newName.isWellFormed() || /[\/\\]/u.test(newName)
       || badChar.test(newName) || /[ .]$/u.test(newName) || isDevice(newName)
       || newName.length > 255 || encoder.encode(newName).length > 255) {
     throw problem('Use one portable name without separators, reserved names or trailing dots and spaces.',
       '请填一个有效名称，不能含路径分隔符、保留名、末尾句点或空格，也不能超过长度限制。');
   }
   const dir = from.endsWith('/');
+  if (entry !== undefined && (dir || !Number.isSafeInteger(entry) || entry < 1 ||
+      entry > entries.length || entries[entry - 1] !== from || entries.indexOf(from) === entries.lastIndexOf(from))) {
+    throw problem('Choose a matching repeated file entry from the current list.',
+      '请选择当前清单中与该文件同名的重复条目。');
+  }
   const to = bare(from).slice(0, -baseName(from).length) + newName + (dir ? '/' : '');
   if (from === to) throw problem('Choose a different name.', '请输入不同的名称。');
   let affected = 0;
   const unchanged = new Set();
   const occupiedDirs = new Set();
-  const change = path => dir ? path.startsWith(from) : path === from;
-  for (const path of entries) {
-    if (change(path)) continue;
+  const change = (path, i) => dir ? path.startsWith(from) : path === from && (entry === undefined || i + 1 === entry);
+  for (const [index, path] of entries.entries()) {
+    if (change(path, index)) continue;
     unchanged.add(path);
     for (let i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i + 1)) occupiedDirs.add(path.slice(0, i));
   }
-  const paths = entries.map(path => {
-    if (!change(path)) return path;
+  const paths = entries.map((path, index) => {
+    if (!change(path, index)) return path;
     const next = to + path.slice(from.length);
     if (unchanged.has(next) || (next.endsWith('/') ? unchanged.has(bare(next)) : occupiedDirs.has(next))) {
       throw problem('That name is occupied. No changes made.', '目标名称已被占用，本次未修改。');
@@ -802,7 +818,9 @@ function rehearse(entries, from, newName) {
     return next;
   });
   if (!affected) throw problem('The source path is missing.', '未找到要改名的路径。');
-  return { paths, step: { from, to, affected } };
+  const step = { from, to, affected };
+  if (entry !== undefined) step.entry = entry;
+  return { paths, step };
 }
 
 // src/zip.mjs
@@ -1010,7 +1028,7 @@ function proposalNames(source, plan) {
     if (!step || typeof step.from !== 'string' || typeof step.to !== 'string' ||
         !step.from || !step.to || step.from.length > 4096 || step.to.length > 4096) throw staleProposal();
     const last = step.to.replace(/\/$/u, '').split('/').at(-1);
-    const next = rehearse(paths, step.from, last);
+    const next = rehearse(paths, step.from, last, step.entry);
     if (next.step.to !== step.to || step.affected !== next.step.affected) throw staleProposal();
     paths = next.paths;
   }
@@ -1230,18 +1248,26 @@ function validateProposal(data) {
   const plan = data.plan.map(step => {
     if (!step || ![step.from,step.to].every(s => typeof s === 'string' && s && s.length <= LIMITS.pathUnits && s.isWellFormed()) ||
         !Number.isInteger(step.affected) || step.affected < 1 || step.affected > entries) throw invalidProposal();
-    return { from: step.from, to: step.to, affected: step.affected };
+    const result = { from: step.from, to: step.to, affected: step.affected };
+    if (Object.hasOwn(step, 'entry')) {
+      if (!Number.isSafeInteger(step.entry) || step.entry < 1 || step.entry > entries || step.affected !== 1 ||
+          step.from.endsWith('/') || step.to.endsWith('/')) throw invalidProposal();
+      result.entry = step.entry;
+    }
+    return result;
   });
-  const encoding = data.schema === 2 ? data.zip.encoding : encodings.length === 1 ? encodings[0] : 'auto';
+  const encoding = data.schema === 2 || data.schema === 3 ? data.zip.encoding : encodings.length === 1 ? encodings[0] : 'auto';
   if (!['auto','utf8','cp437','gb18030'].includes(encoding) ||
       encodings.some(value => encoding === 'auto' ? value === 'gb18030' : value !== encoding)) throw invalidProposal();
   return { expectedCount: entries, expectedEncodings: encodings, encoding, prefix: data.prefix, plan };
 }
+// Older readers must refuse a plan that would otherwise rename every copy.
+const boundSchema = plan => plan.some(step => step.entry !== undefined) ? 3 : 2;
 async function bindProposal(report, blob, encoding) {
   const options = validateProposal(report);
   // Omit file names unrelated to these steps, comparison details and findings.
   // Restore recalculates every finding after replaying the validated steps.
-  const plan = { tool: 'TreeFerry', version: VERSION, schema: 2, prefix: options.prefix,
+  const plan = { tool: 'TreeFerry', version: VERSION, schema: boundSchema(options.plan), prefix: options.prefix,
     summary: { entries: options.expectedCount },
     zip: { encoding: encoding ?? options.encoding, legacyEncodings: options.expectedEncodings },
     plan: options.plan };
@@ -1268,6 +1294,7 @@ async function readProposal(file, blob, { allowLegacy = false } = {}) {
   );
   const result = validateProposal(data);
   if (data.schema === 1 && !Object.hasOwn(data, 'sourceZip')) {
+    if (boundSchema(result.plan) !== 2) throw invalidProposal();
     if (typeof data.version !== 'string' || !/^0\.[0-4]\.\d+$/u.test(data.version)) throw invalidProposal();
     if (!allowLegacy) throw problem(
       'This older plan has no ZIP checksum. Review it on the original ZIP in the browser and save a new plan.',
@@ -1276,7 +1303,7 @@ async function readProposal(file, blob, { allowLegacy = false } = {}) {
     return { ...result, legacy: true };
   }
   const ref = data.sourceZip;
-  if (data.schema !== 2 || !ref || !Number.isSafeInteger(ref.bytes) || ref.bytes < 22 ||
+  if (data.schema !== boundSchema(result.plan) || !ref || !Number.isSafeInteger(ref.bytes) || ref.bytes < 22 ||
       typeof ref.sha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(ref.sha256)) throw invalidProposal();
   if (!blob || blob.size !== ref.bytes || (await identifyZip(blob)).sha256 !== ref.sha256) throw differentZip();
   return { ...result, legacy: false };
@@ -1355,9 +1382,18 @@ async function respond(data) {
       expectedSource: initialPaths, expectedPaths: currentPaths
     });
     const preview = [];
-    for (let i = 0; i < currentPaths.length && preview.length < 3; i++) {
-      if (initialPaths[i] !== currentPaths[i]) preview.push({ before: initialPaths[i], after: currentPaths[i] });
+    // Keep each separated group together, including a copy kept under its
+    // original name. A changed path alone cannot identify that member.
+    const groups = new Map();
+    for (const step of plan) if (step.entry !== undefined) groups.set(initialPaths[step.entry - 1], []);
+    const other = [];
+    for (const [i, before] of initialPaths.entries()) {
+      const after = currentPaths[i];
+      if (groups.has(before)) groups.get(before).push({ entry: i + 1, before, after });
+      else if (before !== after && other.length < 3) other.push({ before, after });
     }
+    for (const group of groups.values()) preview.push(...group);
+    preview.push(...other);
     if (!preview.length) {
       const names = currentPaths.filter(path => /[^\x00-\x7f]/u.test(path));
       for (const after of (names.length ? names : currentPaths).slice(0, 3)) preview.push({ after });
@@ -1394,15 +1430,21 @@ async function respond(data) {
     align = Boolean(data.enabled);
   } else if (data.type === 'rename') {
     if (plan.length >= maxHistory) throw problem('Export this plan before starting another batch (60 steps).', '已试改 60 步，请先导出方案，再开始下一批。');
-    const result = rehearse(next, data.from, data.name);
+    if (data.entry === undefined && !data.from.endsWith('/') && next.indexOf(data.from) !== next.lastIndexOf(data.from)) {
+      throw problem('Choose a specific file to rename.', '请选择要改名的那一份文件。');
+    }
+    const result = rehearse(next, data.from, data.name, data.entry);
     next = result.paths;
     nextPlan = [...plan, result.step];
   } else if (data.type === 'undo' || data.type === 'reset') {
     nextPlan = data.type === 'undo' ? plan.slice(0, -1) : [];
     next = initialPaths;
     for (const step of nextPlan) {
-      next = next.map(path => (step.from.endsWith('/') ? path.startsWith(step.from) : path === step.from)
-        ? step.to + path.slice(step.from.length) : path);
+      next = next.map((path, i) => {
+        if (step.entry !== undefined) return step.entry === i + 1 ? step.to : path;
+        const match = step.from.endsWith('/') ? path.startsWith(step.from) : path === step.from;
+        return match ? step.to + path.slice(step.from.length) : path;
+      });
     }
   } else if (data.type === 'settings' && encoding !== activeEncoding) {
     if (zipBlob) {
@@ -1455,11 +1497,12 @@ self.onmessage = ({ data }) => {
 const exampleList = "README.md\ndocs/specifications/archive/APR-SPEC.md\ndocs/specifications/archive/apr-spec.md\npython/xnvme-core/aux/patch_ctypes_bindings.py\nassets/Café.svg\nassets/Café.svg\nTests/setup.js\ntests/rules.js\nrelease/plan?.txt\nsrc/index.js\n";
 const encodingBytes = [80,75,3,4,20,0,0,0,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0,0,214,208,206,196,46,116,120,116,80,75,3,4,20,0,0,8,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,10,0,0,0,231,155,174,229,189,149,46,116,120,116,80,75,1,2,20,0,20,0,0,0,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,214,208,206,196,46,116,120,116,80,75,1,2,20,0,20,0,0,8,0,0,0,0,33,88,0,0,0,0,0,0,0,0,0,0,0,0,10,0,0,0,0,0,0,0,0,0,0,0,0,0,38,0,0,0,231,155,174,229,189,149,46,116,120,116,80,75,5,6,0,0,0,0,2,0,2,0,110,0,0,0,78,0,0,0,0,0];
 const copyBytes = [80,75,3,4,20,0,0,8,0,0,0,0,33,88,25,192,243,173,91,0,0,0,91,0,0,0,13,0,0,0,100,111,99,115,47,103,117,105,100,101,46,109,100,35,32,231,172,172,228,184,128,228,187,189,230,150,135,230,161,163,32,47,32,70,105,114,115,116,32,110,111,116,101,10,10,228,191,157,231,149,153,229,142,159,230,157,165,231,154,132,229,176,143,229,134,153,230,150,135,228,187,182,229,144,141,227,128,130,10,75,101,101,112,32,116,104,101,32,108,111,119,101,114,99,97,115,101,32,110,97,109,101,46,10,80,75,3,4,20,0,0,8,0,0,0,0,33,88,60,108,208,41,141,0,0,0,141,0,0,0,13,0,0,0,100,111,99,115,47,71,117,105,100,101,46,109,100,35,32,231,172,172,228,186,140,228,187,189,230,150,135,230,161,163,32,47,32,83,101,99,111,110,100,32,110,111,116,101,10,10,232,191,153,230,152,175,229,143,166,228,184,128,228,187,189,230,150,135,230,161,163,227,128,130,230,148,185,229,144,141,229,144,142,232,175,183,230,160,184,229,175,185,228,184,164,228,187,189,229,134,133,229,174,185,227,128,130,10,65,32,100,105,115,116,105,110,99,116,32,110,111,116,101,46,32,67,104,101,99,107,32,98,111,116,104,32,102,105,108,101,115,32,97,102,116,101,114,32,114,101,110,97,109,105,110,103,46,10,80,75,1,2,20,0,20,0,0,8,0,0,0,0,33,88,25,192,243,173,91,0,0,0,91,0,0,0,13,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,100,111,99,115,47,103,117,105,100,101,46,109,100,80,75,1,2,20,0,20,0,0,8,0,0,0,0,33,88,60,108,208,41,141,0,0,0,141,0,0,0,13,0,0,0,0,0,0,0,0,0,0,0,0,0,134,0,0,0,100,111,99,115,47,71,117,105,100,101,46,109,100,80,75,5,6,0,0,0,0,2,0,2,0,118,0,0,0,62,1,0,0,0,0];
+const duplicateBytes = [80,75,3,4,20,0,0,8,0,0,0,0,33,88,24,236,51,105,7,0,0,0,7,0,0,0,10,0,0,0,232,175,180,230,152,142,46,116,120,116,68,101,109,111,32,49,10,80,75,3,4,20,0,0,8,0,0,0,0,33,88,219,191,30,66,7,0,0,0,7,0,0,0,10,0,0,0,232,175,180,230,152,142,46,116,120,116,68,101,109,111,32,50,10,80,75,1,2,20,0,20,0,0,8,0,0,0,0,33,88,24,236,51,105,7,0,0,0,7,0,0,0,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,232,175,180,230,152,142,46,116,120,116,80,75,1,2,20,0,20,0,0,8,0,0,0,0,33,88,219,191,30,66,7,0,0,0,7,0,0,0,10,0,0,0,0,0,0,0,0,0,0,0,0,0,47,0,0,0,232,175,180,230,152,142,46,116,120,116,80,75,5,6,0,0,0,0,2,0,2,0,112,0,0,0,94,0,0,0,0,0];
 const demoBefore = "bundle-1.0/README.md\nbundle-1.0/docs/guide.md\nbundle-1.0/assets/aux/icon.svg\n", demoAfter = "bundle-1.1/README.md\nbundle-1.1/docs/guide.md\nbundle-1.1/assets/aux/icon.svg\nbundle-1.1/docs/Guide.md\n";
 const lessons = {"case":"docs/guide.md\ndocs/Guide.md","device":"assets/aux/icon.svg\nassets/aux/font.otf","time":"截图 14:30.png\n截图 14-30.png","unicode":"img/Café.svg\nimg/Café.svg"};
 // src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -1511,8 +1554,8 @@ const RULES = {
     ['Long path for legacy Windows tools', 'The estimated full path reaches 260 UTF-16 units. Long-path-aware applications may work.', 'Try a shorter checkout root or shorten a directory along the path.'],
     ['旧版 Windows 工具可能无法打开', '加上预留的根目录后，完整路径达到 260 个 UTF-16 单元。支持长路径的程序仍可能正常运行。', '试用更短的解压位置，或缩短路径中的目录名。']),
   DUPLICATE: rule('error', all,
-    ['Repeated entry', 'The exact same entry appears more than once. Archive tools may select different copies.', 'Review the source entries and keep one copy before repacking.'],
-    ['条目重复', '清单里多次出现完全相同的路径，解压程序可能选用不同的副本。', '检查原始文件，确认保留哪一份，再重新打包。']),
+    ['Repeated entry', 'The exact same entry appears more than once. Archive tools may select different copies.', 'Keep the original. Give repeated files distinct names before extraction. Rebuild repeated directory entries at the source.'],
+    ['条目重复', '清单里多次出现完全相同的路径，解压程序可能选用不同的副本。', '先保留原包。重复文件可以分别改名后再解压。重复目录需要回到源文件重新打包。']),
   RELATIVE: rule('error', all,
     ['Non-canonical relative path', 'A drive prefix, leading slash, empty part, dot segment, parent segment or NUL makes this path ambiguous.', 'Rebuild the list with relative paths separated by forward slashes. Inspect the source before extracting.'],
     ['路径格式异常', '路径中包含盘符、开头的斜杠、空段、点目录、上级目录或空字符。', '回到源文件确认路径，用正斜杠分隔的相对路径重新打包。'])
@@ -1804,34 +1847,42 @@ function suggestName(path, rule, entries = []) {
   const used = siblingKeys(path, parent, entries);
   let proposal = short + ext;
   let number = 2;
-  if (proposal === input || /CLASH|ALIAS|_DIR/u.test(rule) || used.has(nameKey(proposal))) {
+  if (proposal === input || /CLASH|ALIAS|_DIR|DUPLICATE/u.test(rule) || used.has(nameKey(proposal))) {
     do { proposal = short + '-' + number++ + ext; } while (used.has(nameKey(proposal)));
   }
   return rule === 'WIN_LENGTH' && proposal.length >= input.length ? '' : proposal;
 }
 
-// Only return a hypothetical list. No filesystem operations exist in this module.
-function rehearse(entries, from, newName) {
-  if (!isRelative(bare(from)) || !newName || !newName.isWellFormed() || /[\/\\]/u.test(newName)
+const canRenamePath = path => isRelative(bare(path)) && !path.endsWith('//');
+
+// A path-only step still targets all matching names. An explicit entry is
+// one-based in the original input order, which a rename never changes.
+function rehearse(entries, from, newName, entry) {
+  if (!canRenamePath(from) || !newName || !newName.isWellFormed() || /[\/\\]/u.test(newName)
       || badChar.test(newName) || /[ .]$/u.test(newName) || isDevice(newName)
       || newName.length > 255 || encoder.encode(newName).length > 255) {
     throw problem('Use one portable name without separators, reserved names or trailing dots and spaces.',
       '请填一个有效名称，不能含路径分隔符、保留名、末尾句点或空格，也不能超过长度限制。');
   }
   const dir = from.endsWith('/');
+  if (entry !== undefined && (dir || !Number.isSafeInteger(entry) || entry < 1 ||
+      entry > entries.length || entries[entry - 1] !== from || entries.indexOf(from) === entries.lastIndexOf(from))) {
+    throw problem('Choose a matching repeated file entry from the current list.',
+      '请选择当前清单中与该文件同名的重复条目。');
+  }
   const to = bare(from).slice(0, -baseName(from).length) + newName + (dir ? '/' : '');
   if (from === to) throw problem('Choose a different name.', '请输入不同的名称。');
   let affected = 0;
   const unchanged = new Set();
   const occupiedDirs = new Set();
-  const change = path => dir ? path.startsWith(from) : path === from;
-  for (const path of entries) {
-    if (change(path)) continue;
+  const change = (path, i) => dir ? path.startsWith(from) : path === from && (entry === undefined || i + 1 === entry);
+  for (const [index, path] of entries.entries()) {
+    if (change(path, index)) continue;
     unchanged.add(path);
     for (let i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i + 1)) occupiedDirs.add(path.slice(0, i));
   }
-  const paths = entries.map(path => {
-    if (!change(path)) return path;
+  const paths = entries.map((path, index) => {
+    if (!change(path, index)) return path;
     const next = to + path.slice(from.length);
     if (unchanged.has(next) || (next.endsWith('/') ? unchanged.has(bare(next)) : occupiedDirs.has(next))) {
       throw problem('That name is occupied. No changes made.', '目标名称已被占用，本次未修改。');
@@ -1843,7 +1894,9 @@ function rehearse(entries, from, newName) {
     return next;
   });
   if (!affected) throw problem('The source path is missing.', '未找到要改名的路径。');
-  return { paths, step: { from, to, affected } };
+  const step = { from, to, affected };
+  if (entry !== undefined) step.entry = entry;
+  return { paths, step };
 }
 
 // src/report.mjs
@@ -1941,7 +1994,8 @@ function markdown(report, lang = 'en') {
     out.push(zh ? '## 试改方案（原文件未修改）' : '## Proposed renames (no files changed)', '');
     for (const step of report.plan) {
       const hint = sourceHint(step.from);
-      out.push(line(step.from) + (hint ? '  [' + hint + ']' : '') + ' → ' + line(step.to).trimStart() + '  (' + step.affected + ')');
+      const entry = step.entry === undefined ? '' : (zh ? '  [条目 #' : '  [entry #') + step.entry + ']';
+      out.push(line(step.from) + entry + (hint ? '  [' + hint + ']' : '') + ' → ' + line(step.to).trimStart() + '  (' + step.affected + ')');
     }
     out.push('', zh ? '以下是应用上述方案后的模拟结果。' : 'Findings below reflect the simulation.', '');
   }
@@ -2026,6 +2080,17 @@ function zipCopyName(original) {
 // the worker. Decomposition also lets a short query like "Cafe" find "Café".
 const searchKey = value => value.toLowerCase().normalize('NFD');
 
+function pathRows(paths, term) {
+  if (!term) return { rows: paths, indices: null };
+  const rows = [], indices = [];
+  for (const [index, path] of paths.entries()) {
+    if (!searchKey(path).includes(term)) continue;
+    rows.push(path);
+    indices.push(index);
+  }
+  return { rows, indices };
+}
+
 // An encoding change can change the name, but not the entry's position in the
 // same ZIP. Translate a filtered row to its original index before re-decoding.
 function pathPosition(paths, query, selected) {
@@ -2038,11 +2103,25 @@ function pathPosition(paths, query, selected) {
   return 0;
 }
 
+// The control displays the occurrence among equal names. Store the permanent
+// 1-based entry instead, never a filtered row or a changing occurrence.
+function repeatedFile(paths, target, selectedIndex) {
+  if (target.endsWith('/')) return null;
+  const first = paths.indexOf(target);
+  if (first < 0 || paths.indexOf(target, first + 1) < 0) return null;
+  const entries = [first + 1];
+  for (let i = first + 1; i < paths.length; i++) if (paths[i] === target) entries.push(i + 1);
+  const selected = selectedIndex === undefined ? -1 : entries.indexOf(selectedIndex + 1);
+  // Leave the first name in place by default. Repeating the default action
+  // then visits the remaining files in order, even for three or more copies.
+  return { entries, occurrence: selected < 0 ? 2 : selected + 1 };
+}
+
 function exampleRoute(hash, samples) {
   const match = /^#(en|zh)(?:-([a-z]+))?$/u.exec(hash);
   if (!match) return null;
   const [, lang, key] = match;
-  if (key && key !== 'demo' && key !== 'encoding' && !Object.hasOwn(samples, key)) return null;
+  if (key && key !== 'demo' && key !== 'encoding' && key !== 'duplicate' && !Object.hasOwn(samples, key)) return null;
   return { lang, key };
 }
 
@@ -2053,9 +2132,11 @@ const defaultOptions = Object.freeze({ prefix: 32, encoding: 'auto' });
 function prepareLoad(source, name, earlier, options) {
   const encodingDemo = source.kind === 'zip' && source.example === true;
   const copyDemo = source.kind === 'zip' && source.example === 'case';
-  const demo = source.kind === 'sample' || encodingDemo || copyDemo;
+  const duplicateDemo = source.kind === 'zip' && source.example === 'duplicate';
+  const demo = source.kind === 'sample' || encodingDemo || copyDemo || duplicateDemo;
   const pending = { kind: source.kind, name, encodingDemo };
   if (copyDemo) pending.copyDemo = true;
+  if (duplicateDemo) pending.duplicateDemo = true;
   if (demo) pending.previousOptions = options;
   const message = { type: 'load', source, earlier, align: Boolean(earlier), ...(demo ? defaultOptions : options) };
   return { pending, message };
@@ -2115,7 +2196,8 @@ const labels = {
   saveCopy: ['另存 ZIP', 'Save ZIP copy'],
   copyHead: ['同名的两份文档，都能留下吗？', 'Can you keep both documents?'],
   copyHelp: ['给其中一份改名，再下载两份都保留的 ZIP 副本。', 'Rename one file and download a ZIP containing both.'],
-  copySample: ['试改并另存', 'Try saving a copy'],
+  copySample: ['仅大小写不同', 'Different case'],
+  duplicateSample: ['完全同名', 'Identical names'],
   undo: ['撤销一步', 'Undo'],
   reset: ['全部还原', 'Reset all'],
   simulation: ['改名仅供预览，原文件保持不变。', 'Preview only. Your files remain unchanged.'],
@@ -2133,6 +2215,7 @@ const languageName = value => value === 'auto' ? tr('自动识别', 'Auto') : va
 let options = defaultOptions;
 let worker, activeSource, pendingSource, report, paths = [], tab = 'all', selected = 0, page = 0, filtered = [];
 let busyTimer, toastTimer, earlierName, roots;
+let pathIndices = null;
 let requestId = 0, operation, previewToken;
 const pageSize = 40;
 const mobile = () => matchMedia('(max-width:760px)').matches;
@@ -2249,8 +2332,11 @@ function stepRows(plan) {
   return plan.map((step, i) => {
     const row = el('div', undefined, 'step');
     const hint = sourceHint(step.from);
-    row.append(el('span', (i + 1) + ' · ' + tr('影响 ' + step.affected + ' 条路径',
-      step.affected + (step.affected === 1 ? ' affected entry' : ' affected entries'))), el('code', displayPath(step.from)));
+    const scope = step.entry !== undefined
+      ? tr('仅改条目 #', 'Only entry #') + step.entry
+      : tr('影响 ' + step.affected + ' 条路径',
+        step.affected + (step.affected === 1 ? ' affected entry' : ' affected entries'));
+    row.append(el('span', (i + 1) + ' · ' + scope), el('code', displayPath(step.from)));
     if (hint) row.append(el('code', hint, 'unicode'));
     row.append(el('code', '→ ' + displayPath(step.to)));
     return row;
@@ -2308,10 +2394,13 @@ function saveBlob(blob, name) {
 
 function previewCopy(copy) {
   const preview = el('div', undefined, 'copyPreview');
-  for (const { before, after } of copy.preview) {
+  for (const { before, after, entry } of copy.preview) {
     const row = el('div', undefined, 'step');
-    if (before) row.append(el('code', displayPath(before)));
-    row.append(el('code', (before ? '→ ' : '') + displayPath(after)));
+    if (entry) row.append(el('span', tr('原包条目 #', 'Original entry #') + entry +
+      (before === after ? tr(' · 保留原名', ' · Name kept') : tr(' · 改名', ' · Renamed'))));
+    const changed = before && before !== after;
+    if (changed) row.append(el('code', displayPath(before)));
+    row.append(el('code', (changed ? '→ ' : '') + displayPath(after)));
     preview.append(row);
   }
   const encodings = report.zip.legacyEncodings;
@@ -2386,7 +2475,7 @@ function home() {
   previewToken = operation = undefined;
   if (activeSource?.previousOptions) options = activeSource.previousOptions;
   worker = pendingSource = activeSource = report = earlierName = roots = undefined;
-  paths = []; filtered = [];
+  paths = []; filtered = []; pathIndices = null;
   setBusy(false);
   $('search').value = '';
   $('workspace').hidden = true;
@@ -2483,6 +2572,10 @@ function tryZipCopy() {
   const file = new Blob([new Uint8Array(copyBytes)], { type: 'application/zip' });
   load({ kind: 'zip', file, example: 'case' }, 'treeferry-notes.zip');
 }
+function tryDuplicate() {
+  const file = new Blob([new Uint8Array(duplicateBytes)], { type: 'application/zip' });
+  load({ kind: 'zip', file, example: 'duplicate' }, 'treeferry-duplicate.zip');
+}
 function chooseFile(file, earlier = false) {
   if (!file) return;
   let kind;
@@ -2562,6 +2655,12 @@ function render() {
       ? tr('两份文档内容不同。先用建议名称「试改并复查」，再另存 ZIP。', 'Two documents, different contents. Preview the suggested rename, then save a ZIP copy.')
       : tr('两个名称已区分。点「另存 ZIP」下载副本，解压后可看到两份不同的文档。', 'The names are now distinct. Save a ZIP copy and open both notes to compare them.');
   }
+  if (source.duplicateDemo && !report.comparison) {
+    $('notices').hidden = false;
+    $('notices').textContent = report.findings.length
+      ? tr('示例里两份文件都叫「说明.txt」。选中一份，点「试改并复查」。', 'Both entries in this example are named 说明.txt. Choose one and preview the rename.')
+      : tr('现在可以另存 ZIP。示例的条目 #1 写着 Demo 1，条目 #2 写着 Demo 2。', 'Save a ZIP copy and compare the two notes. Entry #1 contains Demo 1 and entry #2 contains Demo 2.');
+  }
   renderComparison();
   $('history').hidden = !report.plan?.length;
   if (report.plan) $('viewPlan').textContent = tr('查看 ' + report.plan.length + ' 步试改方案', 'View proposal (' + report.plan.length + ')');
@@ -2587,7 +2686,8 @@ function renderFilters() {
 }
 function filterRows() {
   const term = searchKey($('search').value.trim());
-  if (tab === 'paths') filtered = term ? paths.filter(path => searchKey(path).includes(term)) : paths;
+  pathIndices = null;
+  if (tab === 'paths') ({ rows: filtered, indices: pathIndices } = pathRows(paths, term));
   else filtered = report.findings.filter(item => (tab === 'all' || item.level === tab) &&
     (!term || searchKey(item.rule + ' ' + describe(item.rule, lang).title + ' ' + platformNames(item)).includes(term) ||
       item.paths.some(p => searchKey(p).includes(term))));
@@ -2640,6 +2740,7 @@ function renderRows() {
     words.append(code);
     btn.setAttribute('aria-current', String(index === selected));
     btn.append(token, words);
+    if (plain) btn.append(el('span', '#' + ((pathIndices?.[index] ?? index) + 1), 'entryNumber'));
     rows.append(btn);
   }
   $('pager').hidden = pages < 2;
@@ -2671,20 +2772,54 @@ function pathLine(path, rule, hint) {
   return row;
 }
 
-function renameControls(group, rule, hints = []) {
+function renameControls(group, rule, hints = [], selectedIndex) {
   const form = el('div', undefined, 'try');
   form.append(el('h3', tr('试改名称', 'Preview a rename')));
   let target = group[0];
+  let copies, occurrence;
+  const choice = el('div', undefined, 'copyChoice');
+  const entryNote = el('p', undefined, 'note');
+  entryNote.id = 'entryNote';
+  entryNote.setAttribute('aria-live', 'polite');
+  const entry = () => copies?.entries[Number(occurrence.value) - 1];
   const input = el('input', undefined, 'field');
   input.type = 'text'; input.id = 'proposal'; input.autocomplete = 'off'; input.spellcheck = false;
   const hint = el('p', tr('没有合适的短名。可手动输入，或换到更短的解压路径。',
     'No shorter suggestion available. Enter a name or try a shorter extraction path.'), 'note');
   function checkInput() {
-    action.disabled = !input.value;
-    hint.hidden = rule !== 'WIN_LENGTH' || !action.disabled;
+    action.disabled = !input.value || Boolean(copies && !entry());
+    hint.hidden = rule !== 'WIN_LENGTH' || Boolean(input.value);
+    if (!copies) return;
+    const where = report.zip ? tr(' ZIP 目录', 'ZIP directory') : tr('原清单', 'original list');
+    entryNote.textContent = entry()
+      ? tr('只改' + where + '中的条目 #' + entry() + '。编号表示位置，不能判断哪份更新。',
+        'Only entry #' + entry() + ' in the ' + where + ' changes. Position does not indicate which file is newer.')
+      : tr('请输入 1 到 ' + copies.entries.length + ' 之间的整数。', 'Enter a whole number from 1 to ' + copies.entries.length + '.');
   }
   function refresh() {
-    input.value = rule ? suggestName(target, rule, paths) : filename(target);
+    copies = repeatedFile(paths, target, selectedIndex);
+    choice.hidden = !copies;
+    if (copies) {
+      const n = copies.entries.length;
+      const label = el('label', tr('给哪一份改名？共 ' + n + ' 份', 'Which copy should change? ' + n + ' copies'));
+      label.htmlFor = 'occurrence';
+      // Bound DOM work for a long pasted list of identical records.
+      occurrence = el(n <= 100 ? 'select' : 'input', undefined, 'field');
+      occurrence.id = 'occurrence';
+      occurrence.setAttribute('aria-describedby', entryNote.id);
+      if (n <= 100) {
+        for (const [i, number] of copies.entries.entries()) {
+          occurrence.add(new Option(tr('第 ' + (i + 1) + ' 份 · 条目 #', 'Copy ' + (i + 1) + ' · Entry #') + number, String(i + 1)));
+        }
+      } else {
+        occurrence.type = 'number';
+        occurrence.min = '1'; occurrence.max = String(n); occurrence.step = '1';
+      }
+      occurrence.value = String(copies.occurrence);
+      occurrence.onchange = occurrence.oninput = checkInput;
+      choice.replaceChildren(label, occurrence, entryNote);
+    }
+    input.value = rule || copies ? suggestName(target, rule ?? 'DUPLICATE', paths) : filename(target);
     input.setAttribute('aria-label', tr('新名称', 'New name'));
     checkInput();
   }
@@ -2703,7 +2838,10 @@ function renameControls(group, rule, hints = []) {
   const title = el('label', tr('新名称（不含上级路径）', 'New name only'));
   title.htmlFor = 'proposal';
   const controls = el('div', undefined, 'rename');
-  const rename = () => send({ type: 'rename', from: target, name: input.value });
+  const rename = () => {
+    checkInput();
+    if (!action.disabled) send({ type: 'rename', from: target, name: input.value, entry: entry() });
+  };
   const action = button(tr('试改并复查', 'Preview'), rename, 'primary small');
   input.oninput = checkInput;
   input.onkeydown = event => {
@@ -2711,7 +2849,8 @@ function renameControls(group, rule, hints = []) {
   };
   refresh();
   controls.append(input, action);
-  form.append(title, controls, hint, el('p', tr('仅修改当前清单的副本。试改目录会同步更新下级路径。', 'Affects this preview only. Folder changes include descendants.'), 'note'));
+  form.append(choice, title, controls, hint);
+  if (rule !== 'DUPLICATE') form.append(el('p', tr('仅修改当前清单的副本。试改目录会同步更新下级路径。', 'Affects this preview only. Folder changes include descendants.'), 'note'));
   return form;
 }
 
@@ -2740,8 +2879,8 @@ function detail() {
     const hint = other && unicodeHints([item, other])[0];
     panel.append(el('h2', tr('路径详情', 'Path details')), pathLine(item, undefined, hint),
       el('p', item.replace(/\/$/u, '').length + tr(' 个 UTF-16 单元', ' UTF-16 units')));
-    if (!report.findings.some(f => (f.rule === 'RELATIVE' || f.rule === 'DUPLICATE') && f.paths.includes(item))) {
-      panel.append(renameControls([item]));
+    if (canRenamePath(item) && !(item.endsWith('/') && paths.indexOf(item) !== paths.lastIndexOf(item))) {
+      panel.append(renameControls([item], undefined, [], pathIndices?.[selected] ?? selected));
     }
     return;
   }
@@ -2757,14 +2896,20 @@ function detail() {
   panel.append(list);
   if (item.paths.length > 100) panel.append(el('p', tr('显示前 100 条，其余请导出报告查看。', 'First 100 shown. Export to view all.')));
   if (measurement(item, lang)) panel.append(el('p', measurement(item, lang)));
-  panel.append(el('p', fix, 'advice'));
+  const separate = item.rule === 'DUPLICATE' && canRenamePath(shown[0]) && !shown[0].endsWith('/');
+  const advice = separate ? (canPlan()
+    ? tr('先保留原包。逐份改名，通过检查后另存 ZIP，再核对文件内容。', 'Keep the original. Rename each extra copy, save a new ZIP and check the files.')
+    : tr('选择一份试改。要另存文件，请在检查器里打开原始 ZIP。', 'Choose one copy to rename. To save the files, open the original ZIP in the checker.')) : fix;
+  panel.append(el('p', advice, 'advice'));
   if (item.rule === 'WIN_LENGTH') {
     const path = item.paths[0];
     const choices = [path];
     for (let n = 0; n < path.length - 1; n++) if (path[n] === '/') choices.push(path.slice(0, n + 1));
     choices.sort((a, b) => filename(b).length - filename(a).length);
     panel.append(renameControls(choices, item.rule));
-  } else if (item.rule !== 'RELATIVE' && item.rule !== 'DUPLICATE') panel.append(renameControls(shown, item.rule, hints));
+  } else if (item.rule === 'DUPLICATE') {
+    if (separate) panel.append(renameControls(shown, item.rule));
+  } else if (item.rule !== 'RELATIVE') panel.append(renameControls(shown, item.rule, hints));
 }
 
 $('help').onclick = help;
@@ -2798,6 +2943,7 @@ $('sample').onclick = () => load({ kind: 'sample', text: exampleList });
 $('compareSample').onclick = tryComparison;
 $('encodingSample').onclick = tryEncoding;
 $('renameSample').onclick = tryZipCopy;
+$('duplicateSample').onclick = tryDuplicate;
 $('compare').onclick = () => $('earlierPicker').click();
 $('earlierPicker').onchange = event => {
   const file = event.target.files[0];
@@ -2849,6 +2995,7 @@ function openExample(key) {
   if (key === 'demo') tryComparison();
   else if (key === 'encoding') tryEncoding();
   else if (key === 'case') tryZipCopy();
+  else if (key === 'duplicate') tryDuplicate();
   else if (key) load({ kind: 'sample', text: lessons[key] });
 }
 translate();

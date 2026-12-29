@@ -6,7 +6,7 @@ import { openAsBlob, createReadStream } from 'node:fs';
 
 // src/rules.mjs
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -58,8 +58,8 @@ const RULES = {
     ['Long path for legacy Windows tools', 'The estimated full path reaches 260 UTF-16 units. Long-path-aware applications may work.', 'Try a shorter checkout root or shorten a directory along the path.'],
     ['旧版 Windows 工具可能无法打开', '加上预留的根目录后，完整路径达到 260 个 UTF-16 单元。支持长路径的程序仍可能正常运行。', '试用更短的解压位置，或缩短路径中的目录名。']),
   DUPLICATE: rule('error', all,
-    ['Repeated entry', 'The exact same entry appears more than once. Archive tools may select different copies.', 'Review the source entries and keep one copy before repacking.'],
-    ['条目重复', '清单里多次出现完全相同的路径，解压程序可能选用不同的副本。', '检查原始文件，确认保留哪一份，再重新打包。']),
+    ['Repeated entry', 'The exact same entry appears more than once. Archive tools may select different copies.', 'Keep the original. Give repeated files distinct names before extraction. Rebuild repeated directory entries at the source.'],
+    ['条目重复', '清单里多次出现完全相同的路径，解压程序可能选用不同的副本。', '先保留原包。重复文件可以分别改名后再解压。重复目录需要回到源文件重新打包。']),
   RELATIVE: rule('error', all,
     ['Non-canonical relative path', 'A drive prefix, leading slash, empty part, dot segment, parent segment or NUL makes this path ambiguous.', 'Rebuild the list with relative paths separated by forward slashes. Inspect the source before extracting.'],
     ['路径格式异常', '路径中包含盘符、开头的斜杠、空段、点目录、上级目录或空字符。', '回到源文件确认路径，用正斜杠分隔的相对路径重新打包。'])
@@ -351,34 +351,42 @@ function suggestName(path, rule, entries = []) {
   const used = siblingKeys(path, parent, entries);
   let proposal = short + ext;
   let number = 2;
-  if (proposal === input || /CLASH|ALIAS|_DIR/u.test(rule) || used.has(nameKey(proposal))) {
+  if (proposal === input || /CLASH|ALIAS|_DIR|DUPLICATE/u.test(rule) || used.has(nameKey(proposal))) {
     do { proposal = short + '-' + number++ + ext; } while (used.has(nameKey(proposal)));
   }
   return rule === 'WIN_LENGTH' && proposal.length >= input.length ? '' : proposal;
 }
 
-// Only return a hypothetical list. No filesystem operations exist in this module.
-function rehearse(entries, from, newName) {
-  if (!isRelative(bare(from)) || !newName || !newName.isWellFormed() || /[\/\\]/u.test(newName)
+const canRenamePath = path => isRelative(bare(path)) && !path.endsWith('//');
+
+// A path-only step still targets all matching names. An explicit entry is
+// one-based in the original input order, which a rename never changes.
+function rehearse(entries, from, newName, entry) {
+  if (!canRenamePath(from) || !newName || !newName.isWellFormed() || /[\/\\]/u.test(newName)
       || badChar.test(newName) || /[ .]$/u.test(newName) || isDevice(newName)
       || newName.length > 255 || encoder.encode(newName).length > 255) {
     throw problem('Use one portable name without separators, reserved names or trailing dots and spaces.',
       '请填一个有效名称，不能含路径分隔符、保留名、末尾句点或空格，也不能超过长度限制。');
   }
   const dir = from.endsWith('/');
+  if (entry !== undefined && (dir || !Number.isSafeInteger(entry) || entry < 1 ||
+      entry > entries.length || entries[entry - 1] !== from || entries.indexOf(from) === entries.lastIndexOf(from))) {
+    throw problem('Choose a matching repeated file entry from the current list.',
+      '请选择当前清单中与该文件同名的重复条目。');
+  }
   const to = bare(from).slice(0, -baseName(from).length) + newName + (dir ? '/' : '');
   if (from === to) throw problem('Choose a different name.', '请输入不同的名称。');
   let affected = 0;
   const unchanged = new Set();
   const occupiedDirs = new Set();
-  const change = path => dir ? path.startsWith(from) : path === from;
-  for (const path of entries) {
-    if (change(path)) continue;
+  const change = (path, i) => dir ? path.startsWith(from) : path === from && (entry === undefined || i + 1 === entry);
+  for (const [index, path] of entries.entries()) {
+    if (change(path, index)) continue;
     unchanged.add(path);
     for (let i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i + 1)) occupiedDirs.add(path.slice(0, i));
   }
-  const paths = entries.map(path => {
-    if (!change(path)) return path;
+  const paths = entries.map((path, index) => {
+    if (!change(path, index)) return path;
     const next = to + path.slice(from.length);
     if (unchanged.has(next) || (next.endsWith('/') ? unchanged.has(bare(next)) : occupiedDirs.has(next))) {
       throw problem('That name is occupied. No changes made.', '目标名称已被占用，本次未修改。');
@@ -390,7 +398,9 @@ function rehearse(entries, from, newName) {
     return next;
   });
   if (!affected) throw problem('The source path is missing.', '未找到要改名的路径。');
-  return { paths, step: { from, to, affected } };
+  const step = { from, to, affected };
+  if (entry !== undefined) step.entry = entry;
+  return { paths, step };
 }
 
 // src/zip.mjs
@@ -689,7 +699,8 @@ function markdown(report, lang = 'en') {
     out.push(zh ? '## 试改方案（原文件未修改）' : '## Proposed renames (no files changed)', '');
     for (const step of report.plan) {
       const hint = sourceHint(step.from);
-      out.push(line(step.from) + (hint ? '  [' + hint + ']' : '') + ' → ' + line(step.to).trimStart() + '  (' + step.affected + ')');
+      const entry = step.entry === undefined ? '' : (zh ? '  [条目 #' : '  [entry #') + step.entry + ']';
+      out.push(line(step.from) + entry + (hint ? '  [' + hint + ']' : '') + ' → ' + line(step.to).trimStart() + '  (' + step.affected + ')');
     }
     out.push('', zh ? '以下是应用上述方案后的模拟结果。' : 'Findings below reflect the simulation.', '');
   }

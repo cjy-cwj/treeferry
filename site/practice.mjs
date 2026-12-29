@@ -35,6 +35,7 @@ function show(key, moveFocus) {
   byId('position').textContent = local('第 ' + pos + ' 题', 'Puzzle ' + pos) + '  /  ' + local(...item.name);
   byId('prompt').textContent = local(...item.prompt);
   byId('language').hash = key;
+  byId('duplicateDemo').hidden = key !== 'duplicate';
   byId('choices').replaceChildren(...item.choices.map((choice, index) => {
     const button = el('button', '');
     button.type = 'button';

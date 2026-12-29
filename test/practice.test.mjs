@@ -86,6 +86,9 @@ test('both puzzle pages resolve all local links and run with the existing no-con
   for (const [dir, other] of [['', 'zh/'], ['zh/', '']]) {
     const page = base + dir + 'practice/';
     const html = files.get(dir + 'practice/index.html');
+    const demo = base + 'TreeFerry.html#' + (dir ? 'zh' : 'en') + '-duplicate';
+    assert.equal(new URL(html.match(/id="duplicateDemo"[^>]*href="([^"]+)"/u)[1], page).href, demo);
+    assert.ok(files.get(dir + 'index.html').includes(demo.slice(base.length)));
     assert.ok(files.get(dir + 'index.html').includes('href="./practice/"'));
     assert.ok(files.get('sitemap.xml').includes('<loc>' + page + '</loc>'));
     assert.doesNotMatch(html, /\{\{|\}\}|\/releases\/|<script(?! defer src=)/u);

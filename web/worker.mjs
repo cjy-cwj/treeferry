@@ -76,9 +76,18 @@ async function respond(data) {
       expectedSource: initialPaths, expectedPaths: currentPaths
     });
     const preview = [];
-    for (let i = 0; i < currentPaths.length && preview.length < 3; i++) {
-      if (initialPaths[i] !== currentPaths[i]) preview.push({ before: initialPaths[i], after: currentPaths[i] });
+    // Keep each separated group together, including a copy kept under its
+    // original name. A changed path alone cannot identify that member.
+    const groups = new Map();
+    for (const step of plan) if (step.entry !== undefined) groups.set(initialPaths[step.entry - 1], []);
+    const other = [];
+    for (const [i, before] of initialPaths.entries()) {
+      const after = currentPaths[i];
+      if (groups.has(before)) groups.get(before).push({ entry: i + 1, before, after });
+      else if (before !== after && other.length < 3) other.push({ before, after });
     }
+    for (const group of groups.values()) preview.push(...group);
+    preview.push(...other);
     if (!preview.length) {
       const names = currentPaths.filter(path => /[^\x00-\x7f]/u.test(path));
       for (const after of (names.length ? names : currentPaths).slice(0, 3)) preview.push({ after });
@@ -115,15 +124,21 @@ async function respond(data) {
     align = Boolean(data.enabled);
   } else if (data.type === 'rename') {
     if (plan.length >= maxHistory) throw problem('Export this plan before starting another batch (60 steps).', '已试改 60 步，请先导出方案，再开始下一批。');
-    const result = rehearse(next, data.from, data.name);
+    if (data.entry === undefined && !data.from.endsWith('/') && next.indexOf(data.from) !== next.lastIndexOf(data.from)) {
+      throw problem('Choose a specific file to rename.', '请选择要改名的那一份文件。');
+    }
+    const result = rehearse(next, data.from, data.name, data.entry);
     next = result.paths;
     nextPlan = [...plan, result.step];
   } else if (data.type === 'undo' || data.type === 'reset') {
     nextPlan = data.type === 'undo' ? plan.slice(0, -1) : [];
     next = initialPaths;
     for (const step of nextPlan) {
-      next = next.map(path => (step.from.endsWith('/') ? path.startsWith(step.from) : path === step.from)
-        ? step.to + path.slice(step.from.length) : path);
+      next = next.map((path, i) => {
+        if (step.entry !== undefined) return step.entry === i + 1 ? step.to : path;
+        const match = step.from.endsWith('/') ? path.startsWith(step.from) : path === step.from;
+        return match ? step.to + path.slice(step.from.length) : path;
+      });
     }
   } else if (data.type === 'settings' && encoding !== activeEncoding) {
     if (zipBlob) {

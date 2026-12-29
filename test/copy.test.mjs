@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
 import { COPY_LIMITS, copyZip } from '../src/copy.mjs';
 import { readZip } from '../src/zip.mjs';
-import { rehearse } from '../src/audit.mjs';
+import { audit, rehearse, suggestName } from '../src/audit.mjs';
+import { bindProposal, readProposal } from '../src/proposal.mjs';
 import { encodingExample } from '../scripts/skill-archive.mjs';
 
 // Make real compressed records without depending on host path rules or
@@ -93,6 +94,57 @@ function contents(raw) {
   assert.equal(pos + 22, raw.length);
   return entries;
 }
+
+test('a duplicate can be renamed by central-directory number even when the local order is reversed', async () => {
+  const path = 'notes/说明.txt';
+  const zip = input([
+    { name: path, text: 'first physical entry', descriptor: 16 },
+    { name: 'notes/说明-2.txt', text: 'occupied' },
+    { name: path, text: 'last physical entry', method: 0 }
+  ], { reverse: true });
+  const original = await bytes(zip);
+  const { paths, info } = await readZip(zip);
+  assert.deepEqual(paths, [path, 'notes/说明-2.txt', path]);
+  await assert.rejects(copyZip(zip), /DUPLICATE/u);
+  const name = suggestName(path, 'DUPLICATE', paths);
+  assert.equal(name, '说明-3.txt');
+  const change = rehearse(paths, path, name, 3);
+  assert.deepEqual(change.step, { from: path, to: 'notes/说明-3.txt', affected: 1, entry: 3 });
+  assert.deepEqual(change.paths, [path, 'notes/说明-2.txt', 'notes/说明-3.txt']);
+  const plan = [change.step];
+  const saved = await bindProposal({ ...audit(change.paths), plan, zip: info }, zip, 'auto');
+  assert.equal(JSON.parse(saved).schema, 3);
+  const options = await readProposal(new Blob([saved]), zip);
+  assert.deepEqual(options.plan, plan);
+  const output = await copyZip(zip, options);
+  assert.equal(output.renamed, 1);
+  assert.equal(output.entries, 3);
+  assert.deepEqual((await readZip(output.blob)).paths, change.paths);
+  const files = contents(await bytes(output.blob));
+  assert.equal(files.size, 3);
+  assert.equal(files.get(path).plain.toString(), 'last physical entry');
+  assert.equal(files.get('notes/说明-3.txt').plain.toString(), 'first physical entry');
+  assert.equal(files.get('notes/说明-2.txt').plain.toString(), 'occupied');
+  assert.deepEqual(await bytes(zip), original);
+});
+
+test('entry numbers cannot target folders, missing rows, unique or different names', async () => {
+  const entries = ['a', 'b', 'a', 'd/', 'd/'];
+  for (const entry of [0, -1, 2, 4, 6, 1.5, '1', null, true, NaN]) {
+    assert.throws(() => rehearse(entries, 'a', 'c', entry));
+  }
+  assert.throws(() => rehearse(entries, 'b', 'c', 2));
+  assert.throws(() => rehearse(entries, 'd/', 'c', 4));
+  assert.throws(() => rehearse(entries, 'a', 'b', 1), /occupied/u);
+  assert.throws(() => rehearse(entries, 'a', 'd', 1), /occupied/u);
+  assert.deepEqual(rehearse(entries, 'a', 'c').paths, ['c', 'b', 'c', 'd/', 'd/']);
+  const src = input([{ name: 'r' }, { name: 's' }, { name: 'r' }]);
+  const step = { from: 'r', to: 't', affected: 1, entry: 3 };
+  for (const edit of [{ entry: 2 }, { entry: undefined }, { affected: 2 }, { to: 'sub/t' }]) {
+    await assert.rejects(copyZip(src, { plan: [{ ...step, ...edit }] }));
+  }
+  await assert.rejects(copyZip(src, { plan: [{ ...step, to: 'R' }] }), /CASE_CLASH/u);
+});
 
 test('the mixed GB18030 fixture reopens as UTF-8 without any legacy decoding', async () => {
   const sample = new Blob([encodingExample()]);

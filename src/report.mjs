@@ -94,7 +94,8 @@ export function markdown(report, lang = 'en') {
     out.push(zh ? '## 试改方案（原文件未修改）' : '## Proposed renames (no files changed)', '');
     for (const step of report.plan) {
       const hint = sourceHint(step.from);
-      out.push(line(step.from) + (hint ? '  [' + hint + ']' : '') + ' → ' + line(step.to).trimStart() + '  (' + step.affected + ')');
+      const entry = step.entry === undefined ? '' : (zh ? '  [条目 #' : '  [entry #') + step.entry + ']';
+      out.push(line(step.from) + entry + (hint ? '  [' + hint + ']' : '') + ' → ' + line(step.to).trimStart() + '  (' + step.affected + ')');
     }
     out.push('', zh ? '以下是应用上述方案后的模拟结果。' : 'Findings below reflect the simulation.', '');
   }

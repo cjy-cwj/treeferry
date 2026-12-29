@@ -10,9 +10,19 @@
 
 没有压缩包也可以[试做四道文件名题](https://cjy-cwj.github.io/treeferry/zh/practice/)。改一个目录名，算一次文件名的字节数，试着保留两份同名文件，再看为什么新添一个文件也可能显示零项新增问题。每题都能下载路径清单，在检查器里复现。
 
+## ZIP 里有两份完全同名的文件
+
+打开[两份「说明.txt」的示例](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-duplicate)，不用准备文件。
+
+1. 保持选中「第 2 份 · 条目 #2」，用建议名称 `说明-2.txt` 点「试改并复查」。
+2. 点「另存 ZIP」，核对哪份保留原名、哪份改名，再下载副本。
+3. 打开示例副本，`说明.txt` 里是 `Demo 1`，`说明-2.txt` 里是 `Demo 2`。
+
+请保留自己的原包。条目号表示 ZIP 中央目录里的排列位置，不能据此判断哪份更新、内容是否相同。也可以在「路径」里选中要改的那一份。粘贴清单只能预览名称。若目录本身重复，请回到源文件重新打包。
+
 ## 把乱码或改名结果保存为新 ZIP
 
-打开[两份同名文档](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-case)，点「试改并复查」再点「另存 ZIP」。下载后打开 `docs/guide.md` 和 `docs/Guide-2.md`，可以看到两份不同的内容。
+打开[只有大小写不同的两份文档](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-case)，点「试改并复查」再点「另存 ZIP」。下载后打开 `docs/guide.md` 和 `docs/Guide-2.md`，可以看到两份不同的内容。
 
 1. 打开[旧中文 ZIP 示例](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-encoding)，点「试读 GB18030」。核对 `中文.txt` 和 `目录.txt`。
 2. 点「另存 ZIP」，确认预览，再点「下载 UTF-8 副本」。把新包拖回检查器，使用自动编码即可正常显示这两个名称。

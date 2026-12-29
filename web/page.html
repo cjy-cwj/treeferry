@@ -102,7 +102,10 @@
     </div>
     <div class="compareStart">
       <div><h3 data-i="copyHead"></h3><p data-i="copyHelp"></p></div>
-      <button class="outline small" id="renameSample"><svg class="icon"><use href="#i-export"/></svg><span data-i="copySample"></span></button>
+      <div class="copyExamples">
+        <button class="outline small" id="renameSample"><span data-i="copySample"></span></button>
+        <button class="outline small" id="duplicateSample"><span data-i="duplicateSample"></span></button>
+      </div>
     </div>
   </section>
   <section id="workspace" hidden>
@@ -162,6 +165,7 @@
 const exampleList = @@SAMPLE@@;
 const encodingBytes = @@ZIPBYTES@@;
 const copyBytes = @@COPYDEMO@@;
+const duplicateBytes = @@DUPLICATE@@;
 const demoBefore = @@BEFORE@@, demoAfter = @@AFTER@@;
 const lessons = @@LESSONS@@;
 @@APP@@

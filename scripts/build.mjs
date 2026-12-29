@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { VERSION } from '../src/rules.mjs';
 import { demos } from '../site/demos.mjs';
-import { encodingExample, renameExample } from './skill-archive.mjs';
+import { duplicateExample, encodingExample, renameExample } from './skill-archive.mjs';
 import { root, read, pack } from './pack.mjs';
 const parts = {
   VERSION,
@@ -10,6 +10,7 @@ const parts = {
   SAMPLE: JSON.stringify(await read('examples/windows-and-macos.txt')).replaceAll('<', '\\u003c'),
   ZIPBYTES: JSON.stringify([...encodingExample()]),
   COPYDEMO: JSON.stringify([...renameExample()]),
+  DUPLICATE: JSON.stringify([...duplicateExample()]),
   BEFORE: JSON.stringify(await read('examples/before.txt')).replaceAll('<', '\\u003c'),
   AFTER: JSON.stringify(await read('examples/after.txt')).replaceAll('<', '\\u003c'),
   LESSONS: JSON.stringify(Object.fromEntries(Object.entries(demos).map(([key, demo]) =>

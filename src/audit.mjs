@@ -268,34 +268,42 @@ export function suggestName(path, rule, entries = []) {
   const used = siblingKeys(path, parent, entries);
   let proposal = short + ext;
   let number = 2;
-  if (proposal === input || /CLASH|ALIAS|_DIR/u.test(rule) || used.has(nameKey(proposal))) {
+  if (proposal === input || /CLASH|ALIAS|_DIR|DUPLICATE/u.test(rule) || used.has(nameKey(proposal))) {
     do { proposal = short + '-' + number++ + ext; } while (used.has(nameKey(proposal)));
   }
   return rule === 'WIN_LENGTH' && proposal.length >= input.length ? '' : proposal;
 }
 
-// Only return a hypothetical list. No filesystem operations exist in this module.
-export function rehearse(entries, from, newName) {
-  if (!isRelative(bare(from)) || !newName || !newName.isWellFormed() || /[\/\\]/u.test(newName)
+export const canRenamePath = path => isRelative(bare(path)) && !path.endsWith('//');
+
+// A path-only step still targets all matching names. An explicit entry is
+// one-based in the original input order, which a rename never changes.
+export function rehearse(entries, from, newName, entry) {
+  if (!canRenamePath(from) || !newName || !newName.isWellFormed() || /[\/\\]/u.test(newName)
       || badChar.test(newName) || /[ .]$/u.test(newName) || isDevice(newName)
       || newName.length > 255 || encoder.encode(newName).length > 255) {
     throw problem('Use one portable name without separators, reserved names or trailing dots and spaces.',
       '请填一个有效名称，不能含路径分隔符、保留名、末尾句点或空格，也不能超过长度限制。');
   }
   const dir = from.endsWith('/');
+  if (entry !== undefined && (dir || !Number.isSafeInteger(entry) || entry < 1 ||
+      entry > entries.length || entries[entry - 1] !== from || entries.indexOf(from) === entries.lastIndexOf(from))) {
+    throw problem('Choose a matching repeated file entry from the current list.',
+      '请选择当前清单中与该文件同名的重复条目。');
+  }
   const to = bare(from).slice(0, -baseName(from).length) + newName + (dir ? '/' : '');
   if (from === to) throw problem('Choose a different name.', '请输入不同的名称。');
   let affected = 0;
   const unchanged = new Set();
   const occupiedDirs = new Set();
-  const change = path => dir ? path.startsWith(from) : path === from;
-  for (const path of entries) {
-    if (change(path)) continue;
+  const change = (path, i) => dir ? path.startsWith(from) : path === from && (entry === undefined || i + 1 === entry);
+  for (const [index, path] of entries.entries()) {
+    if (change(path, index)) continue;
     unchanged.add(path);
     for (let i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i + 1)) occupiedDirs.add(path.slice(0, i));
   }
-  const paths = entries.map(path => {
-    if (!change(path)) return path;
+  const paths = entries.map((path, index) => {
+    if (!change(path, index)) return path;
     const next = to + path.slice(from.length);
     if (unchanged.has(next) || (next.endsWith('/') ? unchanged.has(bare(next)) : occupiedDirs.has(next))) {
       throw problem('That name is occupied. No changes made.', '目标名称已被占用，本次未修改。');
@@ -307,5 +315,7 @@ export function rehearse(entries, from, newName) {
     return next;
   });
   if (!affected) throw problem('The source path is missing.', '未找到要改名的路径。');
-  return { paths, step: { from, to, affected } };
+  const step = { from, to, affected };
+  if (entry !== undefined) step.entry = entry;
+  return { paths, step };
 }

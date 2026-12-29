@@ -9,8 +9,8 @@ import { audit, parseList, suggestName } from '../src/audit.mjs';
 import { markdown } from '../src/report.mjs';
 import { VERSION } from '../src/rules.mjs';
 import { demos } from '../site/demos.mjs';
-import { exampleRoute, pathPosition, prepareLoad, zipCopyName } from '../web/search.mjs';
-import { archive, encodingExample, renameExample } from '../scripts/skill-archive.mjs';
+import { exampleRoute, pathPosition, pathRows, prepareLoad, repeatedFile, searchKey, zipCopyName } from '../web/search.mjs';
+import { archive, duplicateExample, encodingExample, renameExample } from '../scripts/skill-archive.mjs';
 import { readZip } from '../src/zip.mjs';
 const html = readFileSync(new URL('../TreeFerry.html', import.meta.url), 'utf8');
 const sample = readFileSync(new URL('../examples/windows-and-macos.txt', import.meta.url), 'utf8');
@@ -61,13 +61,96 @@ test('the embedded sample can be rehearsed to zero, exported, undone and reset',
 test('only fixed lesson identifiers can open the offline examples', () => {
   const lessons = JSON.parse(html.match(/const lessons = (.*);/u)[1]);
   for (const lang of ['en', 'zh']) {
-    for (const key of [undefined, 'demo', 'encoding', ...Object.keys(demos)]) {
+    for (const key of [undefined, 'demo', 'encoding', 'duplicate', ...Object.keys(demos)]) {
       assert.deepEqual(exampleRoute('#' + lang + (key ? '-' + key : ''), lessons), { lang, key });
     }
   }
   for (const key of ['', 'constructor', '__proto__', 'unknown', 'case.txt', 'device%2F', 'demo?path=secret', 'encoding?name=a']) {
     assert.equal(exampleRoute('#zh-' + key, lessons), null);
   }
+});
+
+test('duplicate selection maps a filtered row back to the original entry and excludes folders', () => {
+  const paths = ['readme', 'd/', 'd/é', 'd/e\u0301', 'd/É', 'd/', 'd/é', 'd/é'];
+  assert.equal(repeatedFile(paths, 'd/'), null);
+  assert.equal(repeatedFile(paths, 'readme'), null);
+  assert.equal(repeatedFile(paths, 'd/e\u0301'), null);
+  assert.deepEqual(repeatedFile(paths, 'd/é'), { entries: [3, 7, 8], occurrence: 2 });
+  assert.deepEqual(repeatedFile(paths, 'd/é', pathPosition(paths, 'é', 3)), { entries: [3, 7, 8], occurrence: 2 });
+  const hit = pathRows(paths, searchKey('É'));
+  assert.deepEqual(hit.indices, [2, 3, 4, 6, 7]);
+  assert.deepEqual(hit.rows, hit.indices.map(i => paths[i]));
+  assert.deepEqual(pathRows(paths, ''), { rows: paths, indices: null });
+  const many = repeatedFile(Array(100000).fill('log.txt'), 'log.txt', 99998);
+  assert.equal(many.entries[many.occurrence - 1], 99999);
+});
+
+test('embedded duplicate demo restores the chosen record and never writes over a namesake', async () => {
+  const zip = new Blob([Uint8Array.from(JSON.parse(html.match(/const duplicateBytes = (.*);/u)[1]))]);
+  assert.deepEqual(Buffer.from(await zip.arrayBuffer()), duplicateExample());
+  const ownOptions = { encoding: 'gb18030', prefix: 244 };
+  const name = 'treeferry-duplicate.zip';
+  const real = prepareLoad({ kind: 'zip', file: zip }, name, undefined, ownOptions);
+  assert.equal(real.pending.duplicateDemo, undefined);
+  assert.equal(real.message.prefix, ownOptions.prefix);
+  const { pending, message } = prepareLoad({ kind: 'zip', file: zip, example: 'duplicate' }, name, undefined, ownOptions);
+  assert.ok(pending.duplicateDemo);
+  assert.deepEqual(pending.previousOptions, ownOptions);
+  const send = createWorker();
+  const start = await send(message);
+  const from = '说明.txt';
+  assert.deepEqual(start.paths, [from, from]);
+  assert.equal(start.report.findings[0].rule, 'DUPLICATE');
+  assert.equal((await send({ type: 'copy' })).type, 'error');
+  assert.equal((await send({ type: 'rename', from, name: 'all.txt' })).type, 'error');
+  const step = await send({ type: 'rename', from, name: '说明-2.txt', entry: 2 });
+  assert.deepEqual(step.paths, [from, '说明-2.txt']);
+  assert.equal(step.report.findings.length, 0);
+  assert.match(markdown(step.report), /entry #2/u);
+  assert.match(markdown(step.report, 'zh'), /条目 #2/u);
+  const saved = await send({ type: 'savePlan' });
+  const doc = JSON.parse(saved.json);
+  assert.equal(doc.schema, 3);
+  assert.equal(doc.plan[0].entry, 2);
+  const preview = data => send({ type: 'previewPlan', file: new Blob([JSON.stringify(data)]) });
+  for (const edit of [{schema: 2}, {schema: 1, version: '0.4.0', sourceZip: undefined},
+    {zip: {...doc.zip, encoding: 'bogus'}},
+    ...[0, null, '1', undefined, 3, 1.5].map(entry => ({plan: [{...doc.plan[0], entry}]})),
+    {plan: [{...doc.plan[0], affected: 2}]}, {plan: [{...doc.plan[0], from: 'missing.txt'}]}]) {
+    assert.equal((await preview({...doc, ...edit})).type, 'error');
+  }
+  const other = await send({ type: 'rename', from, name: 'first.txt' });
+  assert.deepEqual(other.paths, ['first.txt', '说明-2.txt']);
+  assert.deepEqual((await send({ type: 'undo' })).paths, step.paths);
+  assert.deepEqual((await send({ type: 'undo' })).paths, start.paths);
+  const pendingPlan = await preview(doc);
+  assert.equal(pendingPlan.plan[0].entry, 2);
+  const restored = await send({ type: 'restorePlan', token: pendingPlan.token });
+  assert.deepEqual(restored.paths, step.paths);
+  const copy = await send({ type: 'copy' });
+  assert.equal(copy.renamed, 1);
+  assert.deepEqual(copy.preview, [
+    {entry: 1, before: from, after: from},
+    {entry: 2, before: from, after: '说明-2.txt'}
+  ]);
+  assert.deepEqual((await readZip(copy.blob)).paths, step.paths);
+  assert.deepEqual((await send({type: 'reset'})).paths, start.paths);
+  assert.deepEqual((await send({type: 'rename', from, entry: 1, name: 'one.txt'})).paths, ['one.txt', from]);
+});
+
+test('entry selections survive earlier folder steps, a shrinking group and undo', async () => {
+  const send = createWorker();
+  const input = ['d/a', 'd/b', 'd/a', 'd/a'];
+  await send({ type: 'load', source: {kind: 'list', file: new Blob([input.join('\n')])}, ...settings });
+  await send({ type: 'rename', from: 'd/', name: 'p' });
+  const first = await send({ type: 'rename', from: 'p/a', entry: 1, name: 'a-1' });
+  assert.deepEqual(first.paths, ['p/a-1', 'p/b', 'p/a', 'p/a']);
+  const blocked = await send({ type: 'rename', from: 'p/a', entry: 2, name: 'other' });
+  assert.equal(blocked.type, 'error');
+  const second = await send({ type: 'rename', from: 'p/a', entry: 4, name: 'a-4' });
+  assert.deepEqual(second.paths, ['p/a-1', 'p/b', 'p/a', 'p/a-4']);
+  assert.deepEqual((await send({ type: 'undo' })).paths, first.paths);
+  assert.deepEqual((await send({ type: 'reset' })).paths, input);
 });
 
 test('demo options stay separate from real files, including a ZIP with the sample name', async () => {

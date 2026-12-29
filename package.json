@@ -1,6 +1,6 @@
 {
   "name": "treeferry",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Check Git trees and ZIP names for cross-platform collisions without extracting files.",
   "license": "MIT",

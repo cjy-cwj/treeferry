@@ -50,7 +50,7 @@ function proposalNames(source, plan) {
     if (!step || typeof step.from !== 'string' || typeof step.to !== 'string' ||
         !step.from || !step.to || step.from.length > 4096 || step.to.length > 4096) throw staleProposal();
     const last = step.to.replace(/\/$/u, '').split('/').at(-1);
-    const next = rehearse(paths, step.from, last);
+    const next = rehearse(paths, step.from, last, step.entry);
     if (next.step.to !== step.to || step.affected !== next.step.affected) throw staleProposal();
     paths = next.paths;
   }

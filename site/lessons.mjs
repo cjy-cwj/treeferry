@@ -61,7 +61,7 @@ export const lessons = {
         title: ['核实原件后分目录打包', 'Verify the originals and use separate folders'],
         // This models a repack by the sender, never a disambiguation by index.
         apply: () => ['第一版/说明.txt', '第二版/说明.txt'],
-        why: ['这是发送方核实两份原件后重新打包的示例。只有 ZIP 又分不清来源时，请对方分别导出，别让同名文件互相覆盖。', 'This models a sender who checked the originals and repacked them. If all you have is the ZIP, ask for separate exports before risking an overwrite.']
+        why: ['发送方核实原件后，可以把两份文件放进不同目录。只有 ZIP 时，也可以在检查器里选中其中一个条目，单独改名再另存。', 'The sender can verify the originals and put them in separate folders. With just the ZIP, try renaming one entry in the checker and saving a new copy.']
       }
     ]
   },

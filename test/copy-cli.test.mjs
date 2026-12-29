@@ -5,7 +5,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { archive, encodingExample } from '../scripts/skill-archive.mjs';
+import { archive, duplicateExample, encodingExample } from '../scripts/skill-archive.mjs';
 import { bindProposal } from '../src/proposal.mjs';
 import { audit, rehearse } from '../src/audit.mjs';
 import { readZip } from '../src/zip.mjs';
@@ -26,6 +26,25 @@ async function fixture(t) {
   const report = JSON.parse(await bindProposal({ ...audit(rename.paths), plan: [rename.step], zip: original.info }, new Blob([src])));
   return { cwd, src, run, write, contents, report };
 }
+
+test('copy CLI replays a reviewed single-entry plan and refuses a downgraded plan', async t => {
+  const { cwd, run, write, contents } = await fixture(t);
+  const source = duplicateExample();
+  await writeFile(join(cwd, 'same.zip'), source);
+  const blob = new Blob([source]);
+  const { paths, info } = await readZip(blob);
+  const step = rehearse(paths, '说明.txt', 'readme.txt', 1);
+  const plan = JSON.parse(await bindProposal({ ...audit(step.paths), zip: info, plan: [step.step] }, blob));
+  const args = ['--zip','same.zip','--plan','saved.json','--out','both.zip'];
+  await write('saved.json', { ...plan, schema: 2 });
+  assert.equal(run(...args).status, 2);
+  assert.equal((await readdir(cwd)).includes('both.zip'), false);
+  await write('saved.json', plan);
+  const result = run(...args);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual((await readZip(new Blob([await contents('both.zip')]))).paths, ['readme.txt', '说明.txt']);
+  assert.deepEqual(await contents('same.zip'), source);
+});
 
 test('copy CLI converts an ordinary ZIP but never overwrites the source or an earlier result', async t => {
   const { src, run, contents } = await fixture(t);

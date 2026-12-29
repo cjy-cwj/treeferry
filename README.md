@@ -10,6 +10,16 @@ Find file names that can break a Windows checkout, merge on macOS or exceed a co
 
 [Try four ZIP puzzles](https://cjy-cwj.github.io/treeferry/practice/) without an archive. Rename a folder, count filename bytes, keep duplicate entries apart and see how adding a file can introduce zero new findings. Download each path list to reproduce the result in the checker.
 
+## Keep both files when the ZIP lists the same path twice
+
+Open the [two-entry ZIP demo](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-duplicate). Both entries are named `说明.txt`.
+
+1. Leave **Copy 2 · Entry #2** selected. Choose **Preview** with the proposed name `说明-2.txt`.
+2. Choose **Save ZIP copy**. Check which entry keeps its name and which changes, then download the copy.
+3. Open the two notes in this example. `说明.txt` contains `Demo 1` and `说明-2.txt` contains `Demo 2`.
+
+Entry numbers follow the ZIP central directory. They cannot tell you which file is newer or whether the contents match. Keep the original ZIP. You can also select a repeated file in **Paths**. A text list only previews names. Rebuild duplicate directory entries at the source.
+
 ## Save a renamed ZIP
 
 Open [two notes with colliding names](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-case). Choose **Preview** and then **Save ZIP copy**. The new `docs/guide.md` and `docs/Guide-2.md` contain two different messages.

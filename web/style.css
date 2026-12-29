@@ -66,6 +66,7 @@ footer a {color:var(--green); text-underline-offset:3px}
 .compareStart,.compareRow {display:flex; align-items:center; justify-content:space-between; gap:8px 16px; flex-wrap:wrap}
 .compareStart {margin-top:22px; border-top:1px solid var(--line); padding-top:22px}
 .compareStart p {font-size:14px; color:var(--sub); margin-top:4px}
+.copyExamples {display:flex; flex-wrap:wrap; gap:8px}
 #comparison {padding:10px 16px 13px; background:#ecf5f0; color:#204e43; border:1px solid #cee3d9; border-radius:12px; margin-bottom:14px; font-size:14px; overflow-wrap:anywhere}
 .compareRow>div {min-width:0; flex:1 1 240px}
 .compareRow strong {margin-right:14px}
@@ -110,6 +111,7 @@ footer a {color:var(--green); text-underline-offset:3px}
 .row:focus-visible {outline-offset:-3px}
 .row .icon {margin-top:1px; width:18px; height:18px}
 .row div {min-width:0}
+.row .entryNumber {flex:none; margin-left:auto; color:#49675a; font:12px/1.75 var(--mono)}
 .row strong {display:block; font-weight:620; line-height:1.5}
 .row code {display:block; text-overflow:ellipsis; overflow:hidden; font-size:12.5px; line-height:1.6; font-weight:normal; white-space:nowrap; color:#4a675c; margin-top:3px}
 .row.plain code {font-size:13px; color:var(--ink); margin-top:0; direction:rtl; text-align:left}
@@ -135,6 +137,9 @@ mark {color:#913c1c; font-weight:650; background:#ffe1b9; border-radius:2px}
 .try {border-top:1px solid var(--line); margin-top:22px; padding-top:19px}
 .try h3 {margin-bottom:12px}
 .try label {display:block; font-size:13px; color:var(--sub); margin:9px 0 5px}
+.copyChoice {margin-bottom:16px; padding:12px; border-radius:10px; background:#eef6f0}
+.try .copyChoice label {margin-top:0; color:var(--ink); font-weight:600}
+#detail .copyChoice .note {margin:6px 0 0; color:#375848; font-size:13px}
 .field {border-radius:8px; border:1px solid #c6d5cd; background:white; padding:9px 12px; min-width:0; width:100%; font-size:14px}
 select.field {text-overflow:ellipsis}
 .rename {display:flex; gap:9px; align-items:stretch}
@@ -165,7 +170,7 @@ dialog::backdrop {background:#092e2857; backdrop-filter:blur(2px)}
 #modalBody .outline {width:100%; margin-top:10px}
 .step {display:grid; padding:11px 0; border-bottom:1px solid var(--line); gap:4px; font-size:13px; overflow-wrap:anywhere}
 .step code:last-child {color:var(--green)}
-.copyPreview {margin:8px 0 13px; background:#eff7f2; padding:0 14px; border-radius:10px; max-height:22vh; overflow:auto}
+.copyPreview {margin:8px 0 13px; background:#eff7f2; padding:0 14px; border-radius:10px; max-height:min(32vh,260px); overflow:auto}
 .copyPreview .step:last-child {border-bottom:0}
 .copyPreview .step code {font-size:14px}
 .source .zipActions #download .icon {display:none}

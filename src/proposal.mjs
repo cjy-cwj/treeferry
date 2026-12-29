@@ -44,18 +44,26 @@ function validateProposal(data) {
   const plan = data.plan.map(step => {
     if (!step || ![step.from,step.to].every(s => typeof s === 'string' && s && s.length <= LIMITS.pathUnits && s.isWellFormed()) ||
         !Number.isInteger(step.affected) || step.affected < 1 || step.affected > entries) throw invalidProposal();
-    return { from: step.from, to: step.to, affected: step.affected };
+    const result = { from: step.from, to: step.to, affected: step.affected };
+    if (Object.hasOwn(step, 'entry')) {
+      if (!Number.isSafeInteger(step.entry) || step.entry < 1 || step.entry > entries || step.affected !== 1 ||
+          step.from.endsWith('/') || step.to.endsWith('/')) throw invalidProposal();
+      result.entry = step.entry;
+    }
+    return result;
   });
-  const encoding = data.schema === 2 ? data.zip.encoding : encodings.length === 1 ? encodings[0] : 'auto';
+  const encoding = data.schema === 2 || data.schema === 3 ? data.zip.encoding : encodings.length === 1 ? encodings[0] : 'auto';
   if (!['auto','utf8','cp437','gb18030'].includes(encoding) ||
       encodings.some(value => encoding === 'auto' ? value === 'gb18030' : value !== encoding)) throw invalidProposal();
   return { expectedCount: entries, expectedEncodings: encodings, encoding, prefix: data.prefix, plan };
 }
+// Older readers must refuse a plan that would otherwise rename every copy.
+const boundSchema = plan => plan.some(step => step.entry !== undefined) ? 3 : 2;
 export async function bindProposal(report, blob, encoding) {
   const options = validateProposal(report);
   // Omit file names unrelated to these steps, comparison details and findings.
   // Restore recalculates every finding after replaying the validated steps.
-  const plan = { tool: 'TreeFerry', version: VERSION, schema: 2, prefix: options.prefix,
+  const plan = { tool: 'TreeFerry', version: VERSION, schema: boundSchema(options.plan), prefix: options.prefix,
     summary: { entries: options.expectedCount },
     zip: { encoding: encoding ?? options.encoding, legacyEncodings: options.expectedEncodings },
     plan: options.plan };
@@ -82,6 +90,7 @@ export async function readProposal(file, blob, { allowLegacy = false } = {}) {
   );
   const result = validateProposal(data);
   if (data.schema === 1 && !Object.hasOwn(data, 'sourceZip')) {
+    if (boundSchema(result.plan) !== 2) throw invalidProposal();
     if (typeof data.version !== 'string' || !/^0\.[0-4]\.\d+$/u.test(data.version)) throw invalidProposal();
     if (!allowLegacy) throw problem(
       'This older plan has no ZIP checksum. Review it on the original ZIP in the browser and save a new plan.',
@@ -90,7 +99,7 @@ export async function readProposal(file, blob, { allowLegacy = false } = {}) {
     return { ...result, legacy: true };
   }
   const ref = data.sourceZip;
-  if (data.schema !== 2 || !ref || !Number.isSafeInteger(ref.bytes) || ref.bytes < 22 ||
+  if (data.schema !== boundSchema(result.plan) || !ref || !Number.isSafeInteger(ref.bytes) || ref.bytes < 22 ||
       typeof ref.sha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(ref.sha256)) throw invalidProposal();
   if (!blob || blob.size !== ref.bytes || (await identifyZip(blob)).sha256 !== ref.sha256) throw differentZip();
   return { ...result, legacy: false };

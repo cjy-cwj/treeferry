@@ -1,5 +1,5 @@
 // Entries contain a title, a diagnosis and a suggested next step in each language.
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 export const LIMITS = Object.freeze({
   entries: 100_000, pathUnits: 4096, depth: 128, totalUnits: 12_000_000,
   nodes: 250_000, nodeUnits: 32_000_000, listBytes: 32 * 1024 * 1024, directoryBytes: 32 * 1024 * 1024
@@ -51,8 +51,8 @@ export const RULES = {
     ['Long path for legacy Windows tools', 'The estimated full path reaches 260 UTF-16 units. Long-path-aware applications may work.', 'Try a shorter checkout root or shorten a directory along the path.'],
     ['旧版 Windows 工具可能无法打开', '加上预留的根目录后，完整路径达到 260 个 UTF-16 单元。支持长路径的程序仍可能正常运行。', '试用更短的解压位置，或缩短路径中的目录名。']),
   DUPLICATE: rule('error', all,
-    ['Repeated entry', 'The exact same entry appears more than once. Archive tools may select different copies.', 'Review the source entries and keep one copy before repacking.'],
-    ['条目重复', '清单里多次出现完全相同的路径，解压程序可能选用不同的副本。', '检查原始文件，确认保留哪一份，再重新打包。']),
+    ['Repeated entry', 'The exact same entry appears more than once. Archive tools may select different copies.', 'Keep the original. Give repeated files distinct names before extraction. Rebuild repeated directory entries at the source.'],
+    ['条目重复', '清单里多次出现完全相同的路径，解压程序可能选用不同的副本。', '先保留原包。重复文件可以分别改名后再解压。重复目录需要回到源文件重新打包。']),
   RELATIVE: rule('error', all,
     ['Non-canonical relative path', 'A drive prefix, leading slash, empty part, dot segment, parent segment or NUL makes this path ambiguous.', 'Rebuild the list with relative paths separated by forward slashes. Inspect the source before extracting.'],
     ['路径格式异常', '路径中包含盘符、开头的斜杠、空段、点目录、上级目录或空字符。', '回到源文件确认路径，用正斜杠分隔的相对路径重新打包。'])

@@ -34,6 +34,14 @@ export function renameExample() {
   ]);
 }
 
+// The two records exist only inside the example. Distribution archives
+// continue to reject duplicate names in archive().
+export function duplicateExample() {
+  return storedZip(['Demo 1', 'Demo 2'].map(text => ({
+    name: Buffer.from('说明.txt'), body: Buffer.from(text + '\n'), flags: 0x0800
+  })));
+}
+
 // Deterministic ZIP32 for the small, allowlisted builds above.
 function storedZip(entries) {
   const local = [], central = [];

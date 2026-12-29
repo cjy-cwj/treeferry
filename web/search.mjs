@@ -16,6 +16,17 @@ export function zipCopyName(original) {
 // the worker. Decomposition also lets a short query like "Cafe" find "Café".
 export const searchKey = value => value.toLowerCase().normalize('NFD');
 
+export function pathRows(paths, term) {
+  if (!term) return { rows: paths, indices: null };
+  const rows = [], indices = [];
+  for (const [index, path] of paths.entries()) {
+    if (!searchKey(path).includes(term)) continue;
+    rows.push(path);
+    indices.push(index);
+  }
+  return { rows, indices };
+}
+
 // An encoding change can change the name, but not the entry's position in the
 // same ZIP. Translate a filtered row to its original index before re-decoding.
 export function pathPosition(paths, query, selected) {
@@ -28,11 +39,25 @@ export function pathPosition(paths, query, selected) {
   return 0;
 }
 
+// The control displays the occurrence among equal names. Store the permanent
+// 1-based entry instead, never a filtered row or a changing occurrence.
+export function repeatedFile(paths, target, selectedIndex) {
+  if (target.endsWith('/')) return null;
+  const first = paths.indexOf(target);
+  if (first < 0 || paths.indexOf(target, first + 1) < 0) return null;
+  const entries = [first + 1];
+  for (let i = first + 1; i < paths.length; i++) if (paths[i] === target) entries.push(i + 1);
+  const selected = selectedIndex === undefined ? -1 : entries.indexOf(selectedIndex + 1);
+  // Leave the first name in place by default. Repeating the default action
+  // then visits the remaining files in order, even for three or more copies.
+  return { entries, occurrence: selected < 0 ? 2 : selected + 1 };
+}
+
 export function exampleRoute(hash, samples) {
   const match = /^#(en|zh)(?:-([a-z]+))?$/u.exec(hash);
   if (!match) return null;
   const [, lang, key] = match;
-  if (key && key !== 'demo' && key !== 'encoding' && !Object.hasOwn(samples, key)) return null;
+  if (key && key !== 'demo' && key !== 'encoding' && key !== 'duplicate' && !Object.hasOwn(samples, key)) return null;
   return { lang, key };
 }
 
@@ -43,9 +68,11 @@ export const defaultOptions = Object.freeze({ prefix: 32, encoding: 'auto' });
 export function prepareLoad(source, name, earlier, options) {
   const encodingDemo = source.kind === 'zip' && source.example === true;
   const copyDemo = source.kind === 'zip' && source.example === 'case';
-  const demo = source.kind === 'sample' || encodingDemo || copyDemo;
+  const duplicateDemo = source.kind === 'zip' && source.example === 'duplicate';
+  const demo = source.kind === 'sample' || encodingDemo || copyDemo || duplicateDemo;
   const pending = { kind: source.kind, name, encodingDemo };
   if (copyDemo) pending.copyDemo = true;
+  if (duplicateDemo) pending.duplicateDemo = true;
   if (demo) pending.previousOptions = options;
   const message = { type: 'load', source, earlier, align: Boolean(earlier), ...(demo ? defaultOptions : options) };
   return { pending, message };

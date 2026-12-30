@@ -2,13 +2,13 @@
 
 ## 0.6.0
 
-- [Try a ZIP containing two files with the exact same name](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-duplicate). Pick one entry, preview a new name and check both files in the saved copy. Original entry numbers stay visible in the plan, Markdown and ZIP preview.
+- Choose **Identical names** in the 0.6.0 checker to try a ZIP containing two files with the same path. Pick one entry, preview a new name and check both files in the saved copy. Original entry numbers stay visible in the plan, Markdown and ZIP preview. [Try the duplicate path exercise](https://cjy-cwj.github.io/treeferry/practice/#duplicate).
 - Individual file selections use schema 3 rename plans, supported by the browser and `bin/copy.mjs`. Path-based plans still use schema 2. The scanner and standalone Skill remain read-only.
 - Directory records still need a repack. Entry order does not establish age or content equality.
 
 ### 中文
 
-在[同名文件示例](https://cjy-cwj.github.io/treeferry/TreeFerry.html#zh-duplicate)里选中一份「说明.txt」单独试改。另存前可以核对原包条目号和两份文件的去向。单独改名的方案使用格式 3，需要 0.6.0 或更新版本恢复。原有的格式 2 仍可使用。重复目录需从源文件重新打包。
+在 0.6.0 检查器首页点「完全同名」，选中一份「说明.txt」单独试改。另存前可以核对原包条目号和两份文件的去向。单独改名的方案使用格式 3，需要 0.6.0 或更新版本恢复。原有的格式 2 仍可使用。重复目录需从源文件重新打包。[试做重复条目练习](https://cjy-cwj.github.io/treeferry/zh/practice/#duplicate)。
 
 ## 0.5.0
 

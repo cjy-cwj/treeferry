@@ -12,7 +12,9 @@ Find file names that can break a Windows checkout, merge on macOS or exceed a co
 
 ## Keep both files when the ZIP lists the same path twice
 
-Open the [two-entry ZIP demo](https://cjy-cwj.github.io/treeferry/TreeFerry.html#en-duplicate). Both entries are named `说明.txt`.
+Try [exercise 3, Duplicates](https://cjy-cwj.github.io/treeferry/practice/#duplicate). Two files share the path `说明.txt`. See what happens when you add `-2` to both names, then try putting the files in separate folders.
+
+**Renaming just one entry requires 0.6.0 or later.** Version 0.5.0 detects the duplicate but cannot rename a single occurrence. In a supported checker, choose **Identical names** on the start screen to load the built-in ZIP.
 
 1. Leave **Copy 2 · Entry #2** selected. Choose **Preview** with the proposed name `说明-2.txt`.
 2. Choose **Save ZIP copy**. Check which entry keeps its name and which changes, then download the copy.
